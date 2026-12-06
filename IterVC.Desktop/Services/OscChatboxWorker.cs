@@ -1,3 +1,5 @@
+using System.Text;
+using System.Text.RegularExpressions;
 using IterVC.Core.Interfaces;
 using IterVC.Core.Models;
 using Microsoft.Extensions.Logging;
@@ -9,6 +11,13 @@ internal sealed class OscChatboxWorker : IOscChatboxWorker
     private const string WavePattern = "▁▂▄▆█▆▄▂▁▂▄▆█▆▄";
     private const string StoppedTitle = "⏹️";
     private const string StoppedTime = "00:00 / 00:00";
+
+    // Seasonal easter egg: every {snow} token is one flake. Consecutive tokens form a row of
+    // flakes that twinkle out of phase, so "{snow}{snow}{snow}{snow}" looks like falling snow.
+    private const string SnowToken = "{snow}";
+    private const int SnowColumnStride = 5; // Co-prime with the cycle length: neighbours differ.
+    private static readonly string[] SnowCycle = ["·", "•", "❄", "❆", "❅", "•"];
+    private static readonly Regex SnowTokens = new(@"\{snow\}", RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     private sealed record ChatboxOptions(bool Enabled, string Template, bool KeepVisibleWhenPaused);
 
@@ -22,6 +31,7 @@ internal sealed class OscChatboxWorker : IOscChatboxWorker
     private ChatboxOptions _options = new(false, "{title}", false);
     private bool _messageVisible;
     private int _waveFrameIndex;
+    private int _snowFrameIndex;
 
     public OscChatboxWorker(IMediaSessionService mediaSessions, IOscMediaService oscMedia,
         ILogger<OscChatboxWorker> logger) : this(mediaSessions, oscMedia, logger, TimeSpan.FromSeconds(1)) { }
@@ -132,11 +142,13 @@ internal sealed class OscChatboxWorker : IOscChatboxWorker
         var title = !hasMedia ? StoppedTitle :
             media!.IsPaused ? media.Title + " ⏸️" : media.Title;
 
-        return template
+        var message = template
             .Replace("{title}", title)
             .Replace("{time}", hasMedia ? media!.TimeInfo : StoppedTime)
             .Replace("{status}", string.Empty) // Backwards compatibility for imported templates.
             .Replace("{wave}", NextWaveFrame());
+
+        return RenderSnow(message);
     }
 
     private void ClearIfVisible()
@@ -151,5 +163,26 @@ internal sealed class OscChatboxWorker : IOscChatboxWorker
         var frame = WavePattern[_waveFrameIndex..] + WavePattern[.._waveFrameIndex];
         _waveFrameIndex = (_waveFrameIndex + 1) % WavePattern.Length;
         return frame;
+    }
+
+    /// <summary>
+    /// Replaces each <c>{snow}</c> token with one flake of the current animation frame.
+    /// Columns are numbered across the whole message so separated tokens stay out of phase too.
+    /// </summary>
+    private string RenderSnow(string message)
+    {
+        if (!message.Contains(SnowToken, StringComparison.Ordinal))
+            return message;
+
+        var frame = _snowFrameIndex;
+        _snowFrameIndex = (_snowFrameIndex + 1) % SnowCycle.Length;
+
+        var column = 0;
+        return SnowTokens.Replace(message, _ =>
+        {
+            var flake = SnowCycle[(frame + column * SnowColumnStride) % SnowCycle.Length];
+            column++;
+            return flake;
+        });
     }
 }
