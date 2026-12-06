@@ -85,6 +85,43 @@ public sealed partial class MicrophoneViewModel : ViewModelBase
         finally { _refreshing = false; }
     }
 
+    /// <summary>
+    /// Restarts microphone capture when it is enabled but no longer running, which happens
+    /// after the device is unplugged and plugged back in. Does nothing while capture is
+    /// healthy, so unrelated device notifications never interrupt the signal.
+    /// </summary>
+    public Task RecoverCaptureAsync()
+    {
+        if (Volatile.Read(ref _stopped) != 0 || _hydrating || !IsEnabled || _microphone.IsCapturing)
+            return Task.CompletedTask;
+
+        var deviceId = SelectedDevice?.Id;
+        if (deviceId is null)
+            return Task.CompletedTask;
+
+        QueueTransition(async () =>
+        {
+            // Another queued transition may already have restarted capture.
+            if (!IsEnabled || _microphone.IsCapturing) return;
+
+            try
+            {
+                await _microphone.StartAsync(deviceId, _lifetimeCancellation.Token);
+                _logger.LogInformation("Microphone capture recovered on device {DeviceId}", deviceId);
+            }
+            catch (OperationCanceledException) when (_lifetimeCancellation.IsCancellationRequested) { }
+            catch (Exception exception)
+            {
+                // Keep the user's enabled state: the device may simply not be back yet,
+                // and the next device notification retries.
+                _logger.LogWarning(exception,
+                    "Could not recover microphone capture on device {DeviceId}", deviceId);
+            }
+        }, "recover microphone capture");
+
+        lock (_taskLock) return _transitionTask;
+    }
+
     [RelayCommand]
     public void Toggle()
     {
