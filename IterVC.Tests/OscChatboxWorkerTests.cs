@@ -183,6 +183,70 @@ public sealed class OscChatboxWorkerTests
         finally { await worker.StopAsync(); }
     }
 
+    [TestMethod]
+    public async Task TransientSessionFailures_DoNotStopTheWorker()
+    {
+        var sessions = new FakeMediaSessionService(new MediaInfo
+        {
+            Title = "Artist - Track", TimeInfo = "01:02 / 03:04"
+        })
+        { FailuresBeforeSuccess = 3 };
+        var osc = new FakeOscMediaService();
+        var worker = CreateWorker(sessions, osc);
+        worker.Configure(true, "{title}", true);
+
+        await worker.StartAsync();
+        try
+        {
+            Assert.AreEqual("Artist - Track",
+                await osc.FirstMessage.WaitAsync(TimeSpan.FromSeconds(1)));
+            Assert.IsTrue(sessions.CallCount >= 4,
+                "The worker should have retried after each failed read.");
+        }
+        finally { await worker.StopAsync(); }
+    }
+
+    [TestMethod]
+    public async Task SnowTokens_FirstFrameIsOutOfPhaseAcrossColumns()
+    {
+        var sessions = new FakeMediaSessionService(null);
+        var osc = new FakeOscMediaService();
+        var worker = CreateWorker(sessions, osc);
+        worker.Configure(true, "{snow}{snow}{snow}{snow}", true);
+
+        await worker.StartAsync();
+        try
+        {
+            Assert.AreEqual("·•❅❆",
+                await osc.FirstMessage.WaitAsync(TimeSpan.FromSeconds(1)));
+        }
+        finally { await worker.StopAsync(); }
+    }
+
+    [TestMethod]
+    public async Task SnowTokens_AnimateAndNeverLeaveTheTokenBehind()
+    {
+        const string flakes = "·•❄❆❅";
+        var sessions = new FakeMediaSessionService(null);
+        var osc = new FakeOscMediaService();
+        var worker = CreateWorker(sessions, osc);
+        worker.Configure(true, "{snow}{snow}{snow}{snow}", true);
+
+        await worker.StartAsync();
+        try
+        {
+            await WaitUntilAsync(() => osc.Messages.Distinct().Count() >= 3);
+        }
+        finally { await worker.StopAsync(); }
+
+        foreach (var message in osc.Messages)
+        {
+            Assert.AreEqual(4, message.Length);
+            Assert.IsFalse(message.Contains("{snow}", StringComparison.Ordinal));
+            Assert.IsTrue(message.All(flakes.Contains), $"Unexpected character in '{message}'.");
+        }
+    }
+
     private static OscChatboxWorker CreateWorker(IMediaSessionService sessions, IOscMediaService osc) =>
         new(sessions, osc, NullLogger<OscChatboxWorker>.Instance, TimeSpan.FromMilliseconds(5));
 
@@ -198,6 +262,7 @@ public sealed class OscChatboxWorkerTests
     {
         private MediaInfo? _current;
         private int _callCount;
+        private int _failuresRemaining;
 
         public FakeMediaSessionService(MediaInfo? media) => _current = media;
         public MediaInfo? Current
@@ -206,11 +271,18 @@ public sealed class OscChatboxWorkerTests
             set => Volatile.Write(ref _current, value);
         }
         public int CallCount => Volatile.Read(ref _callCount);
+        public int FailuresBeforeSuccess
+        {
+            init => _failuresRemaining = value;
+        }
 
         public Task<MediaInfo?> GetActiveMediaInfoAsync(CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
             Interlocked.Increment(ref _callCount);
+            if (Volatile.Read(ref _failuresRemaining) > 0 &&
+                Interlocked.Decrement(ref _failuresRemaining) >= 0)
+                throw new InvalidOperationException("Simulated transient media session failure.");
             return Task.FromResult(Current);
         }
     }
