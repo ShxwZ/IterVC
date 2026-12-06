@@ -66,34 +66,64 @@ internal sealed class OscChatboxWorker : IOscChatboxWorker
 
     private async Task RunAsync(CancellationToken cancellationToken)
     {
+        var failing = false;
         try
         {
             while (true)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var options = Volatile.Read(ref _options);
-                if (options.Enabled)
-                {
-                    var media = await _mediaSessions.GetActiveMediaInfoAsync(cancellationToken)
-                        .ConfigureAwait(false);
-                    var hasMedia = media is not null && !string.IsNullOrWhiteSpace(media.Title);
 
-                    if (hasMedia && media!.IsPaused && !options.KeepVisibleWhenPaused)
-                        ClearIfVisible();
-                    else
+                // A transient failure (media session or OSC socket) must not end the worker:
+                // otherwise the VRChat chatbox stays frozen until the app is restarted.
+                try
+                {
+                    await UpdateChatboxAsync(cancellationToken).ConfigureAwait(false);
+                    if (failing)
                     {
-                        _oscMedia.SendMessage(FormatMessage(media, options.Template));
-                        _messageVisible = true;
+                        _logger.LogInformation("OSC chatbox updates recovered");
+                        failing = false;
                     }
                 }
-                else
-                    ClearIfVisible();
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception exception)
+                {
+                    // Log only the first failure of a streak to avoid one entry per second.
+                    if (!failing)
+                    {
+                        _logger.LogWarning(exception, "OSC chatbox update failed; retrying on the next interval");
+                        failing = true;
+                    }
+                }
 
                 await Task.Delay(_interval, cancellationToken).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
         catch (Exception exception) { _logger.LogError(exception, "OSC chatbox worker stopped unexpectedly"); }
+    }
+
+    private async Task UpdateChatboxAsync(CancellationToken cancellationToken)
+    {
+        var options = Volatile.Read(ref _options);
+        if (options.Enabled)
+        {
+            var media = await _mediaSessions.GetActiveMediaInfoAsync(cancellationToken)
+                .ConfigureAwait(false);
+            var hasMedia = media is not null && !string.IsNullOrWhiteSpace(media.Title);
+
+            if (hasMedia && media!.IsPaused && !options.KeepVisibleWhenPaused)
+                ClearIfVisible();
+            else
+            {
+                _oscMedia.SendMessage(FormatMessage(media, options.Template));
+                _messageVisible = true;
+            }
+        }
+        else
+            ClearIfVisible();
     }
 
     private string FormatMessage(MediaInfo? media, string template)
