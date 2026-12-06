@@ -97,6 +97,9 @@ public sealed class MainViewModel : ViewModelBase, IAsyncDisposable
         {
             Audio.RefreshDevices();
             Audio.Microphone.RefreshDevices();
+            // A microphone that was unplugged and reconnected is no longer being captured:
+            // restart it. This is a no-op while capture is healthy.
+            await Audio.Microphone.RecoverCaptureAsync();
             // Device enumeration alone is insufficient after a spatial-audio format
             // change: existing process-loopback clients retain their original format.
             await Applications.RestartCapturedSourcesAsync(_lifetimeCancellation.Token);
