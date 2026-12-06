@@ -94,8 +94,22 @@ public sealed class AudioRouterService : IAudioRouterService
     public void FeedMicrophoneSamples(byte[] pcmBytes, int count)
     {
         _micBuffer.Write(pcmBytes, 0, count);
+        SignalMicrophoneData();
+    }
+
+    /// <summary>
+    /// Wakes the microphone worker without throwing on the capture callback thread.
+    /// The signal is a binary semaphore (max count 1): when a wake-up is already pending
+    /// it covers this packet too, because the worker drains the whole ring buffer on
+    /// every wake. The data is always written to the ring before this method runs, so
+    /// skipping the release can never lose samples.
+    /// </summary>
+    private void SignalMicrophoneData()
+    {
+        if (_microphoneDataSignal.CurrentCount != 0) return;
+
         try { _microphoneDataSignal.Release(); }
-        catch (SemaphoreFullException) { /* A pending wake-up already covers this packet. */ }
+        catch (SemaphoreFullException) { /* Lost a benign race: a wake-up is already pending. */ }
     }
 
     public Task StartAsync(string vbCableDeviceId, CancellationToken cancellationToken = default)
