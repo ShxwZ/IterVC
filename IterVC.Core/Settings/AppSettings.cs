@@ -8,6 +8,31 @@ public enum CloseBehavior
 }
 
 /// <summary>
+/// Combinación guardada de dispositivos de audio: altavoz de referencia, cable virtual y micrófono físico.
+/// Se guardan los ids de dispositivo de Windows; un id nulo significa que no había nada seleccionado.
+/// </summary>
+public sealed class AudioDeviceProfile
+{
+    /// <summary>Identificador estable del perfil, independiente de su nombre.</summary>
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+
+    /// <summary>Nombre que ve el usuario. Debe ser único entre los perfiles.</summary>
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>Dispositivo de referencia (altavoces o auriculares) desde el que se detectan las apps.</summary>
+    public string? OutputDeviceId { get; set; }
+
+    /// <summary>Dispositivo virtual (VB-Cable) que recibe la mezcla.</summary>
+    public string? VbCableDeviceId { get; set; }
+
+    /// <summary>Micrófono físico de entrada.</summary>
+    public string? MicrophoneDeviceId { get; set; }
+
+    // Lets a ComboBox show the profile by name without a dedicated item template.
+    public override string ToString() => Name;
+}
+
+/// <summary>
 /// Configuración persistida de la aplicación (settings.json).
 /// </summary>
 public sealed class AppSettings
@@ -23,6 +48,15 @@ public sealed class AppSettings
 
     /// <summary>Id del micrófono físico de entrada.</summary>
     public string? MicrophoneDeviceId { get; set; }
+
+    /// <summary>
+    /// Perfiles de dispositivos guardados por el usuario. Es una propiedad opcional: los archivos
+    /// anteriores sin ella se cargan con una lista vacía, así que no requiere subir el esquema.
+    /// </summary>
+    public List<AudioDeviceProfile> DeviceProfiles { get; set; } = new();
+
+    /// <summary>Id del último perfil aplicado o guardado, o null si el usuario no usa perfiles.</summary>
+    public string? ActiveDeviceProfileId { get; set; }
 
     /// <summary>Whether capture from the selected physical microphone is enabled.</summary>
     public bool MicrophoneEnabled { get; set; } = true;
