@@ -43,12 +43,15 @@ public sealed partial class AudioRoutingViewModel : ViewModelBase
         NoiseGate = noiseGate;
         Meters = meters;
         Meters.Attach(applications);
+        // Created last: it observes the device selectors above.
+        Profiles = new DeviceProfilesViewModel(this, settings, logger);
     }
 
     public ApplicationsViewModel Applications { get; }
     public MicrophoneViewModel Microphone { get; }
     public NoiseGateViewModel NoiseGate { get; }
     public AudioMetersViewModel Meters { get; }
+    public DeviceProfilesViewModel Profiles { get; }
     public ObservableCollection<AudioDeviceInfo> OutputDevices { get; } = [];
     public ObservableCollection<AudioDeviceInfo> VbCableDevices { get; } = [];
 
