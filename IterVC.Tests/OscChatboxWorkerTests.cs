@@ -10,10 +10,6 @@ namespace IterVC.Tests;
 [TestClass]
 public sealed class OscChatboxWorkerTests
 {
-    // Every character a snow row can contain: the empty cell and the five flakes.
-    private const string SnowAlphabet = " ❄❅❆•·";
-    private const string ThreeSnowRows = "{snow}\n{snow}\n{snow}";
-
     [TestMethod]
     public async Task EnabledWorker_FormatsAndSendsActiveMedia()
     {
@@ -211,88 +207,66 @@ public sealed class OscChatboxWorkerTests
     }
 
     [TestMethod]
-    public async Task SnowRows_HaveTheSameWidthAsTheWaveBar()
+    public async Task WaveToken_KeepsItsFifteenCharacterWidth()
     {
         var sessions = new FakeMediaSessionService(null);
         var osc = new FakeOscMediaService();
         var worker = CreateWorker(sessions, osc);
-        worker.Configure(true, ThreeSnowRows, true);
+        worker.Configure(true, "{wave}", true);
 
         await worker.StartAsync();
         try
         {
-            var rows = (await osc.FirstMessage.WaitAsync(TimeSpan.FromSeconds(1))).Split('\n');
-
-            Assert.AreEqual(3, rows.Length);
-            foreach (var row in rows)
-            {
-                Assert.AreEqual(15, row.Length, $"Row '{row}' should be as wide as the wave bar.");
-                Assert.IsTrue(row.All(SnowAlphabet.Contains), $"Unexpected character in '{row}'.");
-            }
+            Assert.AreEqual(15, (await osc.FirstMessage.WaitAsync(TimeSpan.FromSeconds(1))).Length);
         }
         finally { await worker.StopAsync(); }
     }
 
     [TestMethod]
-    public async Task SnowRows_FallOneLineEveryUpdate()
+    public async Task FlakesToken_IsAFixedWidthBarMadeOnlyOfFlakes()
+    {
+        const string alphabet = "❄❅❆•·";
+        var sessions = new FakeMediaSessionService(null);
+        var osc = new FakeOscMediaService();
+        var worker = CreateWorker(sessions, osc);
+        worker.Configure(true, "{flakes}", true);
+
+        await worker.StartAsync();
+        try { await WaitUntilAsync(() => osc.Messages.Count >= 5); }
+        finally { await worker.StopAsync(); }
+
+        foreach (var message in osc.Messages)
+        {
+            Assert.AreEqual(15, message.Length, $"'{message}' should be as wide as the wave bar.");
+            Assert.IsTrue(message.All(alphabet.Contains), $"Unexpected character in '{message}'.");
+            Assert.IsFalse(message.Contains("{flakes}", StringComparison.Ordinal));
+        }
+    }
+
+    [TestMethod]
+    public async Task FlakesToken_ScrollsOneStepPerUpdate()
     {
         var sessions = new FakeMediaSessionService(null);
         var osc = new FakeOscMediaService();
         var worker = CreateWorker(sessions, osc);
-        worker.Configure(true, ThreeSnowRows, true);
+        worker.Configure(true, "{flakes}", true);
 
         await worker.StartAsync();
         try { await WaitUntilAsync(() => osc.Messages.Count >= 8); }
         finally { await worker.StopAsync(); }
 
-        var frames = osc.Messages.Select(message => message.Split('\n')).ToArray();
+        var frames = osc.Messages.ToArray();
+        Assert.IsTrue(frames.Distinct().Count() >= 3, "The bar should keep changing.");
         for (var frame = 1; frame < frames.Length; frame++)
         {
-            // What was in a row on the previous update is now one row lower.
-            Assert.AreEqual(frames[frame - 1][0], frames[frame][1], $"Frame {frame}: row 1 should be the old row 0.");
-            Assert.AreEqual(frames[frame - 1][1], frames[frame][2], $"Frame {frame}: row 2 should be the old row 1.");
+            var previous = frames[frame - 1];
+            Assert.AreEqual(previous[1..] + previous[0], frames[frame],
+                $"Frame {frame} should be the previous one shifted by one character.");
         }
     }
 
     [TestMethod]
-    public async Task SnowRows_ShowFlakesAndKeepChanging()
-    {
-        var sessions = new FakeMediaSessionService(null);
-        var osc = new FakeOscMediaService();
-        var worker = CreateWorker(sessions, osc);
-        worker.Configure(true, ThreeSnowRows, true);
-
-        await worker.StartAsync();
-        try { await WaitUntilAsync(() => osc.Messages.Distinct().Count() >= 3); }
-        finally { await worker.StopAsync(); }
-
-        Assert.IsTrue(
-            osc.Messages.Any(message => message.Any(character => "❄❅❆•·".Contains(character))),
-            "The sky should contain at least one flake.");
-        Assert.IsFalse(osc.Messages.Any(message => message.Contains("{snow}", StringComparison.Ordinal)));
-    }
-
-    [TestMethod]
-    public async Task SnowTokensBeyondTheLastRow_RenderAsBlankRows()
-    {
-        var sessions = new FakeMediaSessionService(null);
-        var osc = new FakeOscMediaService();
-        var worker = CreateWorker(sessions, osc);
-        worker.Configure(true, string.Join("\n", Enumerable.Repeat("{snow}", 10)), true);
-
-        await worker.StartAsync();
-        try
-        {
-            var rows = (await osc.FirstMessage.WaitAsync(TimeSpan.FromSeconds(1))).Split('\n');
-
-            Assert.AreEqual(10, rows.Length);
-            Assert.AreEqual(new string(' ', 15), rows[9]);
-        }
-        finally { await worker.StopAsync(); }
-    }
-
-    [TestMethod]
-    public async Task SnowRows_MixWithOtherTokensOnTheSameLine()
+    public async Task FlakesAndWave_MixWithOtherTokensAndKeepTheirOwnAnimation()
     {
         var sessions = new FakeMediaSessionService(new MediaInfo
         {
@@ -300,7 +274,7 @@ public sealed class OscChatboxWorkerTests
         });
         var osc = new FakeOscMediaService();
         var worker = CreateWorker(sessions, osc);
-        worker.Configure(true, "{snow}|{title}|{snow}", true);
+        worker.Configure(true, "{flakes}|{title}|{wave}", true);
 
         await worker.StartAsync();
         try
@@ -316,11 +290,11 @@ public sealed class OscChatboxWorkerTests
     }
 
     [TestMethod]
-    public async Task SnowToken_InsideASongTitle_IsNotTurnedIntoFlakes()
+    public async Task AnimationToken_InsideASongTitle_IsNotTurnedIntoAnAnimation()
     {
         var sessions = new FakeMediaSessionService(new MediaInfo
         {
-            Title = "Let it {snow}", TimeInfo = "00:01 / 00:02"
+            Title = "Let it {flakes}", TimeInfo = "00:01 / 00:02"
         });
         var osc = new FakeOscMediaService();
         var worker = CreateWorker(sessions, osc);
@@ -329,14 +303,13 @@ public sealed class OscChatboxWorkerTests
         await worker.StartAsync();
         try
         {
-            Assert.AreEqual("Let it {snow}", await osc.FirstMessage.WaitAsync(TimeSpan.FromSeconds(1)));
+            Assert.AreEqual("Let it {flakes}", await osc.FirstMessage.WaitAsync(TimeSpan.FromSeconds(1)));
         }
         finally { await worker.StopAsync(); }
     }
 
-    // A fixed seed keeps every test reproducible; the snow tests check structure, not exact flakes.
     private static OscChatboxWorker CreateWorker(IMediaSessionService sessions, IOscMediaService osc) =>
-        new(sessions, osc, NullLogger<OscChatboxWorker>.Instance, TimeSpan.FromMilliseconds(5), new Random(42));
+        new(sessions, osc, NullLogger<OscChatboxWorker>.Instance, TimeSpan.FromMilliseconds(5));
 
     private static async Task WaitUntilAsync(Func<bool> predicate)
     {

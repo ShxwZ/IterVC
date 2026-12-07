@@ -88,14 +88,16 @@ sobre el ring para eliminar la copia de `ToSampleProvider()`, hilo dedicado con 
 
 ## Extra
 
-`{snow}` en la plantilla del chatbox OSC es una fila de nieve de 15 caracteres, el mismo ancho que `{wave}`. Cada `{snow}`
-es una fila distinta: con varios en líneas consecutivas, los copos caen una línea por actualización, de la primera fila a
-la última (por ejemplo, tres líneas con un `{snow}` cada una).
+`{flakes}` en la plantilla del chatbox OSC es una barra de copos de nieve (❄❅❆ con • y ·) pensada como `{wave}`:
 
-- Caben 9 filas como máximo: 9 × 15 caracteres + 8 saltos de línea = 143, justo bajo el límite de 144 del Chatbox. A partir
-  de la décima, un `{snow}` se muestra como una fila en blanco.
-- Los copos se generan al azar con una densidad del 20 %, y el cielo ya está lleno desde el primer fotograma.
-- La velocidad la marca el intervalo del worker (1 s por actualización).
-- **Sin comprobar en VRChat:** el ancho de los espacios que separan los copos y que `❄ ❅ ❆` se vean con la fuente del
-  Chatbox. Si los espacios no alinean, el carácter vacío es la constante `SnowBlank` de `OscChatboxWorker`.
-- Es un guiño de temporada y no está en la guía pública.
+- Mismo ancho fijo de 15 caracteres, una sola línea, sin espacios ni saltos de línea, así que no descuadra el Chatbox
+  ni depende del ancho de los espacios o del recorte de la fuente.
+- Se desplaza un carácter por actualización (1 s por defecto), igual que `{wave}`, y tiene su propio índice de animación,
+  así que se pueden usar los dos a la vez.
+- Cuenta 15 de los 144 caracteres del Chatbox (todos son un único carácter UTF-16), así que se puede combinar con
+  `{title}` y `{time}`.
+- Se procesa antes que `{title}`: un tema llamado "Let it {flakes}" no se convierte en animación.
+- **Sin comprobar en VRChat:** que ❄❅❆ se vean con la fuente del Chatbox. Si alguno no sale, basta cambiar la constante
+  `FlakesPattern` de `OscChatboxWorker` por otros símbolos de 15 caracteres.
+- Es un guiño de temporada y no está en la guía pública. El anterior `{snow}` de varias filas se eliminó porque
+  movía demasiado el Chatbox.
