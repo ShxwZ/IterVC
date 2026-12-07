@@ -74,6 +74,8 @@ public sealed class MainViewModel : ViewModelBase, IAsyncDisposable
 
             await Audio.HydrateAsync(settings, cancellationToken);
             await Audio.Microphone.HydrateAsync(settings, cancellationToken);
+            // Profiles compare against all three device selections, so they load after the microphone.
+            Audio.Profiles.Hydrate(settings);
             Audio.NoiseGate.Hydrate(settings);
             await OscChatbox.HydrateAsync(settings, cancellationToken);
             Settings.Updates.HydrateForStartup(settings);
