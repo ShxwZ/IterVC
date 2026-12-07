@@ -88,6 +88,14 @@ sobre el ring para eliminar la copia de `ToSampleProvider()`, hilo dedicado con 
 
 ## Extra
 
-`{snow}` en la plantilla del chatbox OSC dibuja un copo por token. Varios tokens seguidos forman una fila que parpadea
-desfasada, como nieve cayendo (por ejemplo `{snow}{snow}{snow}{snow}`). Es un guiño de temporada y no está en la guía
-pública.
+`{snow}` en la plantilla del chatbox OSC es una fila de nieve de 15 caracteres, el mismo ancho que `{wave}`. Cada `{snow}`
+es una fila distinta: con varios en líneas consecutivas, los copos caen una línea por actualización, de la primera fila a
+la última (por ejemplo, tres líneas con un `{snow}` cada una).
+
+- Caben 9 filas como máximo: 9 × 15 caracteres + 8 saltos de línea = 143, justo bajo el límite de 144 del Chatbox. A partir
+  de la décima, un `{snow}` se muestra como una fila en blanco.
+- Los copos se generan al azar con una densidad del 20 %, y el cielo ya está lleno desde el primer fotograma.
+- La velocidad la marca el intervalo del worker (1 s por actualización).
+- **Sin comprobar en VRChat:** el ancho de los espacios que separan los copos y que `❄ ❅ ❆` se vean con la fuente del
+  Chatbox. Si los espacios no alinean, el carácter vacío es la constante `SnowBlank` de `OscChatboxWorker`.
+- Es un guiño de temporada y no está en la guía pública.

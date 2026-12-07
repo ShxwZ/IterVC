@@ -1,5 +1,4 @@
 using System.Text;
-using System.Text.RegularExpressions;
 using IterVC.Core.Interfaces;
 using IterVC.Core.Models;
 using Microsoft.Extensions.Logging;
@@ -12,12 +11,16 @@ internal sealed class OscChatboxWorker : IOscChatboxWorker
     private const string StoppedTitle = "⏹️";
     private const string StoppedTime = "00:00 / 00:00";
 
-    // Seasonal easter egg: every {snow} token is one flake. Consecutive tokens form a row of
-    // flakes that twinkle out of phase, so "{snow}{snow}{snow}{snow}" looks like falling snow.
+    // Seasonal easter egg. Like {wave}, every {snow} is a fixed-width bar, but instead of one frame
+    // of a wave it shows one row of a snowfall. Put several on consecutive lines and the flakes
+    // fall from the first row to the last, one line per update.
     private const string SnowToken = "{snow}";
-    private const int SnowColumnStride = 5; // Co-prime with the cycle length: neighbours differ.
-    private static readonly string[] SnowCycle = ["·", "•", "❄", "❆", "❅", "•"];
-    private static readonly Regex SnowTokens = new(@"\{snow\}", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+    private const int SnowWidth = 15;        // Same width as WavePattern, so both bars line up.
+    private const int MaxSnowRows = 9;       // 9 rows x 15 chars + 8 line breaks = 143 of the Chatbox's 144.
+    private const double SnowDensity = 0.2;  // Share of cells that hold a flake.
+    private const string SnowFlakes = "❄❅❆•·";
+    private const char SnowBlank = ' ';
+    private static readonly string EmptySnowRow = new(SnowBlank, SnowWidth);
 
     private sealed record ChatboxOptions(bool Enabled, string Template, bool KeepVisibleWhenPaused);
 
@@ -25,24 +28,26 @@ internal sealed class OscChatboxWorker : IOscChatboxWorker
     private readonly IOscMediaService _oscMedia;
     private readonly ILogger<OscChatboxWorker> _logger;
     private readonly TimeSpan _interval;
+    private readonly Random _random;
     private readonly object _gate = new();
+    private readonly List<string> _snowRows = []; // Newest row first: the sky, as it looks right now.
     private CancellationTokenSource? _stopping;
     private Task? _runTask;
     private ChatboxOptions _options = new(false, "{title}", false);
     private bool _messageVisible;
     private int _waveFrameIndex;
-    private int _snowFrameIndex;
 
     public OscChatboxWorker(IMediaSessionService mediaSessions, IOscMediaService oscMedia,
         ILogger<OscChatboxWorker> logger) : this(mediaSessions, oscMedia, logger, TimeSpan.FromSeconds(1)) { }
 
     internal OscChatboxWorker(IMediaSessionService mediaSessions, IOscMediaService oscMedia,
-        ILogger<OscChatboxWorker> logger, TimeSpan interval)
+        ILogger<OscChatboxWorker> logger, TimeSpan interval, Random? random = null)
     {
         _mediaSessions = mediaSessions;
         _oscMedia = oscMedia;
         _logger = logger;
         _interval = interval;
+        _random = random ?? new Random();
     }
 
     public void Configure(bool enabled, string template, bool keepVisibleWhenPaused)
@@ -142,13 +147,12 @@ internal sealed class OscChatboxWorker : IOscChatboxWorker
         var title = !hasMedia ? StoppedTitle :
             media!.IsPaused ? media.Title + " ⏸️" : media.Title;
 
-        var message = template
+        // Snow goes first so a song title that happens to contain "{snow}" is never turned into flakes.
+        return RenderSnow(template)
             .Replace("{title}", title)
             .Replace("{time}", hasMedia ? media!.TimeInfo : StoppedTime)
             .Replace("{status}", string.Empty) // Backwards compatibility for imported templates.
             .Replace("{wave}", NextWaveFrame());
-
-        return RenderSnow(message);
     }
 
     private void ClearIfVisible()
@@ -166,23 +170,52 @@ internal sealed class OscChatboxWorker : IOscChatboxWorker
     }
 
     /// <summary>
-    /// Replaces each <c>{snow}</c> token with one flake of the current animation frame.
-    /// Columns are numbered across the whole message so separated tokens stay out of phase too.
+    /// Replaces each <c>{snow}</c> token with one row of the sky, in order of appearance: the first
+    /// token shows the newest row and every following token the row one step older. Because the sky
+    /// shifts down by one row on every update, a flake that appears in the first row is shown by the
+    /// second token on the next update, and so on, which looks like snow falling.
     /// </summary>
-    private string RenderSnow(string message)
+    private string RenderSnow(string template)
     {
-        if (!message.Contains(SnowToken, StringComparison.Ordinal))
-            return message;
+        var index = template.IndexOf(SnowToken, StringComparison.Ordinal);
+        if (index < 0) return template;
 
-        var frame = _snowFrameIndex;
-        _snowFrameIndex = (_snowFrameIndex + 1) % SnowCycle.Length;
+        AdvanceSnowfall();
 
-        var column = 0;
-        return SnowTokens.Replace(message, _ =>
+        var builder = new StringBuilder(template.Length + SnowWidth * 4);
+        var row = 0;
+        var position = 0;
+        while (index >= 0)
         {
-            var flake = SnowCycle[(frame + column * SnowColumnStride) % SnowCycle.Length];
-            column++;
-            return flake;
-        });
+            builder.Append(template, position, index - position);
+            builder.Append(row < _snowRows.Count ? _snowRows[row] : EmptySnowRow);
+            row++;
+            position = index + SnowToken.Length;
+            index = template.IndexOf(SnowToken, position, StringComparison.Ordinal);
+        }
+        builder.Append(template, position, template.Length - position);
+        return builder.ToString();
+    }
+
+    /// <summary>Drops the oldest row and adds a new one on top, so every flake moves down one row.</summary>
+    private void AdvanceSnowfall()
+    {
+        // First use: fill the whole sky so the snow is already falling on the first frame.
+        while (_snowRows.Count < MaxSnowRows - 1)
+            _snowRows.Add(NewSnowRow());
+
+        _snowRows.Insert(0, NewSnowRow());
+        if (_snowRows.Count > MaxSnowRows)
+            _snowRows.RemoveAt(_snowRows.Count - 1);
+    }
+
+    private string NewSnowRow()
+    {
+        var row = new char[SnowWidth];
+        for (var column = 0; column < SnowWidth; column++)
+            row[column] = _random.NextDouble() < SnowDensity
+                ? SnowFlakes[_random.Next(SnowFlakes.Length)]
+                : SnowBlank;
+        return new string(row);
     }
 }
