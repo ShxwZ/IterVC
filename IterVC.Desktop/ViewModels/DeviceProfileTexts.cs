@@ -27,8 +27,23 @@ public sealed class DeviceProfileTexts : ObservableObject
     public string Title => Pick("PERFILES", "PROFILES");
     public string Placeholder => Pick("Sin perfil seleccionado", "No profile selected");
     public string New => Pick("Nuevo", "New");
-    public string Update => Pick("Actualizar", "Update");
+    public string NewTooltip => Pick(
+        "Guardar la selección actual como un perfil nuevo",
+        "Save the current selection as a new profile");
+    public string Update => Pick("Guardar cambios", "Save changes");
+    public string UpdateTooltip => Pick(
+        "Sobrescribir el perfil con los dispositivos seleccionados ahora",
+        "Overwrite the profile with the devices selected now");
+    public string Rename => Pick("Renombrar", "Rename");
     public string Delete => Pick("Eliminar", "Delete");
+    public string NewTitle => Pick("Nuevo perfil con la selección actual", "New profile from the current selection");
+    public string RenameTitle => Pick("Renombrar perfil", "Rename profile");
+    public string EditorHint => Pick("Intro para guardar · Esc para cancelar", "Enter to save · Esc to cancel");
+    public string LabelReference => Pick("Referencia", "Reference");
+    public string LabelCable => Pick("Cable", "Cable");
+    public string LabelMicrophone => Pick("Micrófono", "Microphone");
+    public string NoDevice => Pick("Sin seleccionar", "Not selected");
+    public string DeviceUnavailable => Pick("No disponible", "Unavailable");
     public string Save => Pick("Guardar", "Save");
     public string Cancel => Pick("Cancelar", "Cancel");
     public string Modified => Pick("MODIFICADO", "MODIFIED");
@@ -53,6 +68,12 @@ public sealed class DeviceProfileTexts : ObservableObject
         $"Perfil «{name}» aplicado, pero no están disponibles: {unavailable}.",
         $"Profile “{name}” applied, but these are unavailable: {unavailable}.");
     public string Saved(string name) => Pick($"Perfil «{name}» guardado.", $"Profile “{name}” saved.");
+    public string ConfirmDelete(string name) => Pick(
+        $"¿Eliminar el perfil «{name}»? No afecta a los dispositivos seleccionados.",
+        $"Delete the profile “{name}”? The selected devices are not affected.");
+    public string Renamed(string previous, string name) => Pick(
+        $"Perfil «{previous}» renombrado a «{name}».",
+        $"Profile “{previous}” renamed to “{name}”.");
     public string Updated(string name) => Pick($"Perfil «{name}» actualizado.", $"Profile “{name}” updated.");
     public string Deleted(string name) => Pick($"Perfil «{name}» eliminado.", $"Profile “{name}” deleted.");
 }

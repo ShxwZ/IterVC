@@ -1,9 +1,11 @@
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using IterVC.Core.Interfaces;
 using IterVC.Core.Localization;
+using IterVC.Core.Models;
 using IterVC.Core.Settings;
 using Microsoft.Extensions.Logging;
 
@@ -41,6 +43,17 @@ internal static class DeviceProfileRules
         && string.Equals(profile.MicrophoneDeviceId, microphoneId, StringComparison.Ordinal);
 }
 
+/// <summary>Qué está haciendo el editor en línea de la sección de perfiles.</summary>
+public enum DeviceProfileEditMode
+{
+    None,
+    Creating,
+    Renaming
+}
+
+/// <summary>Una fila del resumen del perfil seleccionado: qué dispositivo guarda y si está disponible.</summary>
+public sealed record DeviceProfileDeviceRow(string Kind, string Name, bool IsMissing, bool DiffersFromCurrent);
+
 /// <summary>
 /// Perfiles de dispositivos: guardan la combinación de dispositivo de referencia, cable virtual y
 /// micrófono, y la restauran con un clic. Aplicar un perfil solo cambia las tres selecciones existentes,
@@ -61,8 +74,13 @@ public sealed partial class DeviceProfilesViewModel : ViewModelBase
         _settings = settings;
         _logger = logger;
         Texts = new DeviceProfileTexts(LocalizationService.Instance);
+        Texts.PropertyChanged += (_, _) => RefreshTexts();
         _audio.PropertyChanged += OnDeviceSelectionChanged;
         _audio.Microphone.PropertyChanged += OnDeviceSelectionChanged;
+        _audio.OutputDevices.CollectionChanged += OnDeviceListChanged;
+        _audio.VbCableDevices.CollectionChanged += OnDeviceListChanged;
+        _audio.Microphone.InputDevices.CollectionChanged += OnDeviceListChanged;
+        Profiles.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasProfiles));
     }
 
     public DeviceProfileTexts Texts { get; }
@@ -71,14 +89,47 @@ public sealed partial class DeviceProfilesViewModel : ViewModelBase
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelectedProfile))]
+    [NotifyPropertyChangedFor(nameof(ShowSummary))]
+    [NotifyPropertyChangedFor(nameof(DeleteConfirmationText))]
     private AudioDeviceProfile? _selectedProfile;
 
-    [ObservableProperty] private bool _isNaming;
-    [ObservableProperty] private string _newProfileName = string.Empty;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEditing))]
+    [NotifyPropertyChangedFor(nameof(IsIdle))]
+    [NotifyPropertyChangedFor(nameof(ShowSummary))]
+    [NotifyPropertyChangedFor(nameof(EditorTitle))]
+    private DeviceProfileEditMode _editMode;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsIdle))]
+    [NotifyPropertyChangedFor(nameof(ShowSummary))]
+    private bool _isConfirmingDelete;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNameError))]
+    [NotifyCanExecuteChangedFor(nameof(ConfirmEditCommand))]
+    private string? _nameError;
+
+    [ObservableProperty] private string _editName = string.Empty;
     [ObservableProperty] private string? _statusMessage;
     [ObservableProperty] private bool _isSelectedProfileModified;
+    [ObservableProperty] private IReadOnlyList<DeviceProfileDeviceRow> _selectedProfileDevices = [];
 
+    public bool HasProfiles => Profiles.Count > 0;
     public bool HasSelectedProfile => SelectedProfile is not null;
+    public bool IsEditing => EditMode != DeviceProfileEditMode.None;
+    public bool HasNameError => !string.IsNullOrEmpty(NameError);
+
+    /// <summary>The selector row is shown only while no inline editor or confirmation is open.</summary>
+    public bool IsIdle => !IsEditing && !IsConfirmingDelete;
+
+    public bool ShowSummary => HasSelectedProfile && IsIdle;
+
+    public string EditorTitle => EditMode == DeviceProfileEditMode.Renaming ? Texts.RenameTitle : Texts.NewTitle;
+
+    public string DeleteConfirmationText => SelectedProfile is { } profile
+        ? Texts.ConfirmDelete(profile.Name)
+        : string.Empty;
 
     /// <summary>Carga los perfiles guardados. Debe llamarse cuando ya están hidratadas las tres selecciones.</summary>
     public void Hydrate(AppSettings settings)
@@ -93,8 +144,19 @@ public sealed partial class DeviceProfilesViewModel : ViewModelBase
 
     partial void OnSelectedProfileChanged(AudioDeviceProfile? value)
     {
-        if (_suppressApply || value is null) return;
+        RefreshSummary();
+        if (_suppressApply) return;
+
+        // Picking another profile closes any open editor or confirmation for the previous one.
+        CloseEditors();
+        if (value is null) return;
         _ = ApplyProfileAsync(value);
+    }
+
+    partial void OnEditNameChanged(string value)
+    {
+        if (IsEditing)
+            NameError = DescribeProblem(ValidateEditName(value));
     }
 
     private async Task ApplyProfileAsync(AudioDeviceProfile profile)
@@ -134,40 +196,52 @@ public sealed partial class DeviceProfilesViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void BeginNew()
+    private void BeginNew() => OpenEditor(DeviceProfileEditMode.Creating, Texts.SuggestName(NextSuggestionNumber()));
+
+    [RelayCommand]
+    private void BeginRename()
     {
-        NewProfileName = Texts.SuggestName(Profiles.Count + 1);
-        StatusMessage = null;
-        IsNaming = true;
+        if (SelectedProfile is not { } profile) return;
+        OpenEditor(DeviceProfileEditMode.Renaming, profile.Name);
     }
 
     [RelayCommand]
-    private void CancelNew()
-    {
-        IsNaming = false;
-        NewProfileName = string.Empty;
-    }
+    private void CancelEdit() => CloseEditors();
 
-    [RelayCommand]
-    private async Task ConfirmNewAsync()
+    [RelayCommand(CanExecute = nameof(CanConfirmEdit))]
+    private async Task ConfirmEditAsync()
     {
-        var name = DeviceProfileRules.NormalizeName(NewProfileName);
-        switch (DeviceProfileRules.Validate(name, Profiles))
+        var name = DeviceProfileRules.NormalizeName(EditName);
+        var problem = ValidateEditName(name);
+        if (problem != ProfileNameProblem.None)
         {
-            case ProfileNameProblem.Empty: StatusMessage = Texts.NameEmpty; return;
-            case ProfileNameProblem.TooLong: StatusMessage = Texts.NameTooLong(MaxNameLength); return;
-            case ProfileNameProblem.Duplicate: StatusMessage = Texts.NameTaken; return;
+            NameError = DescribeProblem(problem);
+            return;
+        }
+
+        if (EditMode == DeviceProfileEditMode.Renaming && SelectedProfile is { } renamed)
+        {
+            var previousName = renamed.Name;
+            CloseEditors();
+            if (string.Equals(previousName, name, StringComparison.Ordinal)) return;
+
+            renamed.Name = name;
+            RefreshProfileDisplay(renamed);
+            StatusMessage = Texts.Renamed(previousName, name);
+            await PersistAsync(renamed.Id);
+            return;
         }
 
         var profile = CaptureCurrentSelection(new AudioDeviceProfile { Name = name });
         Profiles.Add(profile);
         SelectWithoutApplying(profile);
-        IsNaming = false;
-        NewProfileName = string.Empty;
+        CloseEditors();
         UpdateModified();
         StatusMessage = Texts.Saved(name);
         await PersistAsync(profile.Id);
     }
+
+    private bool CanConfirmEdit() => !HasNameError;
 
     [RelayCommand]
     private async Task UpdateSelectedAsync()
@@ -180,14 +254,84 @@ public sealed partial class DeviceProfilesViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private async Task DeleteSelectedAsync()
+    private void BeginDelete()
     {
+        if (SelectedProfile is null) return;
+        EditMode = DeviceProfileEditMode.None;
+        StatusMessage = null;
+        IsConfirmingDelete = true;
+    }
+
+    [RelayCommand]
+    private void CancelDelete() => IsConfirmingDelete = false;
+
+    [RelayCommand]
+    private async Task ConfirmDeleteAsync()
+    {
+        IsConfirmingDelete = false;
         if (SelectedProfile is not { } profile) return;
         Profiles.Remove(profile);
         SelectWithoutApplying(null);
         UpdateModified();
         StatusMessage = Texts.Deleted(profile.Name);
         await PersistAsync(null);
+    }
+
+    private void OpenEditor(DeviceProfileEditMode mode, string initialName)
+    {
+        IsConfirmingDelete = false;
+        StatusMessage = null;
+        EditMode = mode;
+        EditName = initialName;
+        // OnEditNameChanged does not run when the text is unchanged, so validate explicitly.
+        NameError = DescribeProblem(ValidateEditName(initialName));
+    }
+
+    private void CloseEditors()
+    {
+        EditMode = DeviceProfileEditMode.None;
+        IsConfirmingDelete = false;
+        EditName = string.Empty;
+        NameError = null;
+    }
+
+    /// <summary>Validates against every other profile, so renaming may keep or recase its own name.</summary>
+    private ProfileNameProblem ValidateEditName(string? name)
+    {
+        var others = EditMode == DeviceProfileEditMode.Renaming && SelectedProfile is { } current
+            ? Profiles.Where(profile => !ReferenceEquals(profile, current))
+            : Profiles;
+        return DeviceProfileRules.Validate(name, others);
+    }
+
+    private string? DescribeProblem(ProfileNameProblem problem) => problem switch
+    {
+        ProfileNameProblem.Empty => Texts.NameEmpty,
+        ProfileNameProblem.TooLong => Texts.NameTooLong(MaxNameLength),
+        ProfileNameProblem.Duplicate => Texts.NameTaken,
+        _ => null
+    };
+
+    private int NextSuggestionNumber()
+    {
+        var number = Profiles.Count + 1;
+        while (DeviceProfileRules.Validate(Texts.SuggestName(number), Profiles) == ProfileNameProblem.Duplicate)
+            number++;
+        return number;
+    }
+
+    /// <summary>
+    /// The ComboBox shows profiles through <see cref="AudioDeviceProfile.ToString"/>, which raises no
+    /// change notification. Replacing the item in place makes it re-read the new name.
+    /// </summary>
+    private void RefreshProfileDisplay(AudioDeviceProfile profile)
+    {
+        var index = Profiles.IndexOf(profile);
+        if (index < 0) return;
+        SelectWithoutApplying(null);
+        Profiles[index] = profile;
+        SelectWithoutApplying(profile);
+        OnPropertyChanged(nameof(DeleteConfirmationText));
     }
 
     private AudioDeviceProfile CaptureCurrentSelection(AudioDeviceProfile profile)
@@ -214,13 +358,60 @@ public sealed partial class DeviceProfilesViewModel : ViewModelBase
             UpdateModified();
     }
 
-    private void UpdateModified() =>
+    // A device that is unplugged or comes back changes whether the profile can be fully applied.
+    private void OnDeviceListChanged(object? sender, NotifyCollectionChangedEventArgs args) => RefreshSummary();
+
+    private void UpdateModified()
+    {
         IsSelectedProfileModified = SelectedProfile is { } profile
             && !DeviceProfileRules.Matches(
                 profile,
                 _audio.SelectedOutputDevice?.Id,
                 _audio.SelectedVbCableDevice?.Id,
                 _audio.Microphone.SelectedDevice?.Id);
+        RefreshSummary();
+    }
+
+    private void RefreshSummary()
+    {
+        if (SelectedProfile is not { } profile)
+        {
+            SelectedProfileDevices = [];
+            return;
+        }
+
+        SelectedProfileDevices =
+        [
+            DescribeDevice(Texts.LabelReference, profile.OutputDeviceId, _audio.OutputDevices,
+                _audio.SelectedOutputDevice?.Id),
+            DescribeDevice(Texts.LabelCable, profile.VbCableDeviceId, _audio.VbCableDevices,
+                _audio.SelectedVbCableDevice?.Id),
+            DescribeDevice(Texts.LabelMicrophone, profile.MicrophoneDeviceId, _audio.Microphone.InputDevices,
+                _audio.Microphone.SelectedDevice?.Id)
+        ];
+    }
+
+    private DeviceProfileDeviceRow DescribeDevice(
+        string kind, string? deviceId, IEnumerable<AudioDeviceInfo> devices, string? currentId)
+    {
+        var differs = !string.Equals(deviceId, currentId, StringComparison.Ordinal);
+        if (deviceId is null)
+            return new DeviceProfileDeviceRow(kind, Texts.NoDevice, false, differs);
+
+        var device = devices.FirstOrDefault(item => item.Id == deviceId);
+        return device is null
+            ? new DeviceProfileDeviceRow(kind, Texts.DeviceUnavailable, true, differs)
+            : new DeviceProfileDeviceRow(kind, device.Name, false, differs);
+    }
+
+    private void RefreshTexts()
+    {
+        OnPropertyChanged(nameof(EditorTitle));
+        OnPropertyChanged(nameof(DeleteConfirmationText));
+        if (IsEditing)
+            NameError = DescribeProblem(ValidateEditName(EditName));
+        RefreshSummary();
+    }
 
     private async Task PersistAsync(string? activeProfileId)
     {
