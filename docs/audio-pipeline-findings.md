@@ -1,7 +1,7 @@
 # Hallazgos del pipeline de audio (pendientes y mejoras de buffer)
 
 Documento vivo con lo encontrado al revisar `IterVC.Audio` y la capa Desktop tras el análisis de buffers de
-[#43](https://github.com/ShxwZ/IterVC/pull/43). Los puntos 1 a 5 de "Arreglados en esta PR" ya están corregidos; el resto
+[#43](https://github.com/ShxwZ/IterVC/pull/43). Los puntos 1 a 9 de "Arreglados en esta PR" ya están corregidos; el resto
 queda pendiente, ordenado por impacto. Todo es resultado de revisión de código: **ningún punto pendiente está medido ni
 reproducido**, así que cada uno necesita medición o prueba manual en Windows antes de implementarse.
 
@@ -14,6 +14,10 @@ reproducido**, así que cada uno necesita medición o prueba manual en Windows a
 | 3 | `settings.json` ilegible se pisaba con valores por defecto; guardado no atómico | `SettingsService` |
 | 4 | Carrera `Cancel()` sobre `CancellationTokenSource` liberado, perdía un refresco | `ApplicationsViewModel.OnApplicationsChanged` |
 | 5 | El micrófono no se recuperaba tras desenchufarlo y volver a enchufarlo | `MicrophoneViewModel.RecoverCaptureAsync`, `MainViewModel.RefreshDevicesAsync` |
+| 6 | El sondeo de navegadores tomaba decenas de instantáneas completas de procesos por segundo | `ApplicationAudioService`, `Interop/ProcessSnapshot` |
+| 7 | El temporizador de navegadores podía solaparse consigo mismo y el recorrido de padres no tenía límite | `ApplicationAudioService.CheckForBrowserChanges`, `ProcessSnapshot.GetRootProcessId` |
+| 8 | `new byte[]` por paquete en el hilo de captura por proceso | `ProcessLoopbackCapture.CaptureLoop` |
+| 9 | Los medidores seguían refrescándose a 20 Hz con la ventana oculta o minimizada | `AudioMetersViewModel.SetViewVisible`, `MainWindow` |
 
 ## Pendientes: fiabilidad
 
@@ -37,13 +41,11 @@ Propuesta: filtrar por la clave de propiedad del formato del dispositivo y reini
   pueden solapar llamadas a `AudioRouterService.StartAsync`, que no es seguro para hilos. `MicrophoneViewModel` ya tiene
   un patrón de cola (`QueueTransition`) reutilizable.
 
-### D. `ApplicationAudioService`
-- El `Timer` periódico de 1 s puede solaparse consigo mismo si el sondeo tarda más de 1 s. Propuesta: temporizador de un
-  solo disparo que se rearma al terminar.
-- `GetRootProcessId` recorre padres sin protección contra ciclos de PID reutilizados. Propuesta: conjunto de visitados o
-  profundidad máxima.
-- Cada refresco hace 9 × `Process.GetProcessesByName` y recorre el árbol de procesos de cada navegador. Una única
-  instantánea `CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS)` da PID, PPID y nombre sin abrir handles.
+### D. `ApplicationAudioService` (arreglado en esta PR, puntos 6 y 7)
+Antes, cada segundo se hacían 9 × `Process.GetProcessesByName` y, por cada proceso de navegador, `GetProcessById` +
+`ProcessName` por cada nivel del árbol: cada una de esas llamadas toma su propia instantánea completa del sistema. Ahora
+una única `CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS)` por sondeo da PID, PPID y nombre sin abrir handles; el
+temporizador es de un solo disparo y se rearma al terminar, y el recorrido de padres tiene profundidad máxima.
 
 ### E. `DeviceChangeDebouncer`
 Reinicia el temporizador en cada aviso, así que bajo una ráfaga continua de notificaciones nunca llega a disparar.
@@ -82,7 +84,7 @@ Propuesta: aplicar un fundido corto (1 a 2 ms) en el punto de unión, o descarta
   Propuesta: ventana por intervalo de reporte.
 
 ### J. Resto de ideas del análisis de #43 que siguen aplicando
-Buffer de captura reutilizable en `ProcessLoopbackCapture` (evitar `new byte[]` por paquete), `ISampleProvider` directo
+El buffer de captura reutilizable en `ProcessLoopbackCapture` ya está hecho (punto 8). Siguen pendientes: `ISampleProvider` directo
 sobre el ring para eliminar la copia de `ToSampleProvider()`, hilo dedicado con MMCSS para el worker del micrófono, y
 `AggressiveOptimization` / `SustainedLowLatency` solo si la medición lo justifica.
 

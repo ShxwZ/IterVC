@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
+using IterVC.Audio.Interop;
 using IterVC.Core.Interfaces;
 using IterVC.Core.Models;
 using Microsoft.Extensions.Logging;
@@ -58,11 +59,13 @@ public sealed class ApplicationAudioService : IApplicationAudioService, IDisposa
             _sessionManager.RefreshSessions();
             _sessionManager.OnSessionCreated += OnSessionCreated;
 
-            _knownBrowserProcessIds = GetRunningBrowsers()
+            _knownBrowserProcessIds = GetRunningBrowsers(ProcessSnapshot.Capture())
                 .Select(browser => browser.ProcessId)
                 .ToHashSet();
 
-            _browserWatcher.Change(BrowserPollInterval, BrowserPollInterval);
+            // One-shot: CheckForBrowserChanges re-arms it when it finishes, so a slow poll can
+            // never overlap with the next one.
+            _browserWatcher.Change(BrowserPollInterval, Timeout.InfiniteTimeSpan);
         }
     }
 
@@ -77,6 +80,9 @@ public sealed class ApplicationAudioService : IApplicationAudioService, IDisposa
                 _logger.LogWarning("GetRunningAudioApps llamado sin dispositivo seleccionado");
                 return result;
             }
+
+            // One native snapshot resolves every session's name and browser root process.
+            var snapshot = ProcessSnapshot.Capture();
 
             try
             {
@@ -96,10 +102,10 @@ public sealed class ApplicationAudioService : IApplicationAudioService, IDisposa
 
                     try
                     {
-                        using var process = Process.GetProcessById(processId);
-                        var processName = process.ProcessName;
+                        // The process ended between the session enumeration and the snapshot.
+                        if (!snapshot.TryGetName(processId, out var processName)) continue;
                         var captureProcessId = BrowserProcessNames.Contains(processName)
-                            ? GetRootProcessId(processId, processName)
+                            ? snapshot.GetRootProcessId(processId, processName)
                             : processId;
 
                         if (captureProcessId != processId)
@@ -153,7 +159,7 @@ public sealed class ApplicationAudioService : IApplicationAudioService, IDisposa
 
             // Los navegadores se añaden también por proceso para que aparezcan aunque todavía
             // no hayan creado ninguna sesión de audio en el dispositivo seleccionado.
-            var browsers = GetRunningBrowsers();
+            var browsers = GetRunningBrowsers(snapshot);
             result.AddRange(browsers);
             _knownBrowserProcessIds = browsers.Select(browser => browser.ProcessId).ToHashSet();
         }
@@ -176,11 +182,11 @@ public sealed class ApplicationAudioService : IApplicationAudioService, IDisposa
 
     private void CheckForBrowserChanges(object? state)
     {
-        bool changed;
+        var changed = false;
 
         try
         {
-            var currentProcessIds = GetRunningBrowsers()
+            var currentProcessIds = GetRunningBrowsers(ProcessSnapshot.Capture())
                 .Select(browser => browser.ProcessId)
                 .ToHashSet();
 
@@ -196,11 +202,25 @@ public sealed class ApplicationAudioService : IApplicationAudioService, IDisposa
         catch (Exception exception)
         {
             _logger.LogDebug(exception, "No se pudo comprobar si cambió la lista de navegadores");
-            return;
+        }
+        finally
+        {
+            RearmBrowserWatcher();
         }
 
         if (changed)
             RaiseApplicationsChanged();
+    }
+
+    private void RearmBrowserWatcher()
+    {
+        // Under the lock so it cannot race with Dispose, which marks _disposed before
+        // disposing the timer.
+        lock (_sync)
+        {
+            if (!_disposed && _device is not null)
+                _browserWatcher.Change(BrowserPollInterval, Timeout.InfiniteTimeSpan);
+        }
     }
 
     private void RaiseApplicationsChanged()
@@ -215,49 +235,33 @@ public sealed class ApplicationAudioService : IApplicationAudioService, IDisposa
         }
     }
 
-    private static List<AudioAppInfo> GetRunningBrowsers()
+    /// <summary>
+    /// Root browser processes found in <paramref name="snapshot"/>. A single snapshot replaces the
+    /// previous per-browser <c>Process.GetProcessesByName</c> calls and per-process parent lookups,
+    /// each of which took its own full system process snapshot every second.
+    /// </summary>
+    private static List<AudioAppInfo> GetRunningBrowsers(ProcessSnapshot snapshot)
     {
         var browsers = new List<AudioAppInfo>();
+        var seenRoots = new HashSet<int>();
 
-        foreach (var browserProcessName in BrowserProcessNames)
+        foreach (var (processId, entry) in snapshot.Entries)
         {
-            Process[] processes;
-            try
-            {
-                processes = Process.GetProcessesByName(browserProcessName);
-            }
-            catch
-            {
-                continue;
-            }
+            if (!BrowserProcessNames.Contains(entry.Name)) continue;
 
-            foreach (var process in processes)
+            var rootProcessId = snapshot.GetRootProcessId(processId, entry.Name);
+            if (!seenRoots.Add(rootProcessId)) continue;
+
+            browsers.Add(new AudioAppInfo
             {
-                using (process)
-                {
-                    try
-                    {
-                        var processName = process.ProcessName;
-                        browsers.Add(new AudioAppInfo
-                        {
-                            ProcessId = GetRootProcessId(process.Id, processName),
-                            ProcessName = processName,
-                            DisplayName = GetApplicationDisplayName(processName),
-                            IsIncludedInMix = false
-                        });
-                    }
-                    catch
-                    {
-                        // El proceso puede finalizar mientras se está enumerando.
-                    }
-                }
-            }
+                ProcessId = rootProcessId,
+                ProcessName = entry.Name,
+                DisplayName = GetApplicationDisplayName(entry.Name),
+                IsIncludedInMix = false
+            });
         }
 
-        return browsers
-            .GroupBy(browser => browser.ProcessId)
-            .Select(group => group.First())
-            .ToList();
+        return browsers;
     }
 
     private static string GetApplicationDisplayName(string processName) => processName.ToLowerInvariant() switch
@@ -313,92 +317,12 @@ public sealed class ApplicationAudioService : IApplicationAudioService, IDisposa
         }
     }
 
-    /// <summary>
-    /// Sube por el árbol de procesos hasta encontrar el proceso raíz con el mismo nombre.
-    /// Los navegadores crean procesos hijos para pestañas, renderizado y audio, mientras que
-    /// ProcessLoopbackCapture necesita el proceso raíz al usar IncludeTargetProcessTree.
-    /// </summary>
-    private static int GetRootProcessId(int processId, string processName)
-    {
-        try
-        {
-            var currentProcessId = processId;
-
-            while (true)
-            {
-                var parentProcessId = GetParentProcessId(currentProcessId);
-                if (parentProcessId <= 0) break;
-
-                try
-                {
-                    using var parent = Process.GetProcessById(parentProcessId);
-                    if (!parent.ProcessName.Equals(processName, StringComparison.OrdinalIgnoreCase))
-                        break;
-                }
-                catch
-                {
-                    break;
-                }
-
-                currentProcessId = parentProcessId;
-            }
-
-            return currentProcessId;
-        }
-        catch
-        {
-            return processId;
-        }
-    }
-
-    [DllImport("ntdll.dll")]
-    private static extern int NtQueryInformationProcess(
-        IntPtr processHandle,
-        int processInformationClass,
-        ref PROCESS_BASIC_INFORMATION processInformation,
-        int processInformationLength,
-        out int returnLength);
-
     [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)]
     private static extern int SHLoadIndirectString(
         string source,
         StringBuilder outputBuffer,
         int outputBufferSize,
         IntPtr reserved);
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct PROCESS_BASIC_INFORMATION
-    {
-        public IntPtr Reserved1;
-        public IntPtr PebBaseAddress;
-        public IntPtr Reserved2_0;
-        public IntPtr Reserved2_1;
-        public IntPtr UniqueProcessId;
-        public IntPtr InheritedFromUniqueProcessId;
-    }
-
-    private static int GetParentProcessId(int processId)
-    {
-        try
-        {
-            using var process = Process.GetProcessById(processId);
-            var information = new PROCESS_BASIC_INFORMATION();
-            var status = NtQueryInformationProcess(
-                process.Handle,
-                0,
-                ref information,
-                Marshal.SizeOf<PROCESS_BASIC_INFORMATION>(),
-                out _);
-
-            return status == 0
-                ? information.InheritedFromUniqueProcessId.ToInt32()
-                : -1;
-        }
-        catch
-        {
-            return -1;
-        }
-    }
 
     private void DetachSessionManager()
     {

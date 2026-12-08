@@ -9,6 +9,8 @@ public sealed partial class AudioMetersViewModel : ViewModelBase
     private readonly IAudioRouterService _router;
     private readonly DispatcherTimer _timer;
     private ApplicationsViewModel? _applications;
+    private bool _started;
+    private bool _isViewVisible = true;
 
     public AudioMetersViewModel(IAudioRouterService router)
     {
@@ -26,13 +28,42 @@ public sealed partial class AudioMetersViewModel : ViewModelBase
 
     public void Start()
     {
-        if (!_timer.IsEnabled)
-            _timer.Start();
+        _started = true;
+        UpdateTimer();
     }
 
     public void Stop()
     {
+        _started = false;
+        UpdateTimer();
+    }
+
+    /// <summary>
+    /// Pauses the 20 Hz polling while nobody can see the meters (window hidden in the tray or
+    /// minimized). Audio processing is unaffected: only the UI refresh stops.
+    /// </summary>
+    public void SetViewVisible(bool isVisible)
+    {
+        if (_isViewVisible == isVisible) return;
+        _isViewVisible = isVisible;
+        UpdateTimer();
+    }
+
+    private void UpdateTimer()
+    {
+        if (_started && _isViewVisible)
+        {
+            if (!_timer.IsEnabled)
+                _timer.Start();
+            return;
+        }
+
         _timer.Stop();
+        ResetAll();
+    }
+
+    private void ResetAll()
+    {
         ApplicationsOutput.Reset();
         MicrophoneOutput.Reset();
         RoutedOutput.Reset();

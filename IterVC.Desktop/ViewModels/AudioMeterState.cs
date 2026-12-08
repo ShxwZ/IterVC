@@ -6,6 +6,9 @@ namespace IterVC.Desktop.ViewModels;
 public sealed partial class AudioMeterState : ViewModelBase
 {
     private static readonly TimeSpan PeakHoldDuration = TimeSpan.FromMilliseconds(750);
+    // Below this the smoothed level snaps to its target, so a steady signal stops raising
+    // PropertyChanged (and re-rendering the meters) every tick for invisible changes.
+    private const float SnapThresholdDb = 0.05f;
     private long _peakHoldUntil;
 
     [ObservableProperty] private float _levelDb = AudioLevelSnapshot.MinimumDb;
@@ -22,7 +25,8 @@ public sealed partial class AudioMeterState : ViewModelBase
 
         IsActive = true;
         var target = Math.Clamp(snapshot.LevelDb, AudioLevelSnapshot.MinimumDb, AudioLevelSnapshot.MaximumDb);
-        LevelDb += (target - LevelDb) * (target > LevelDb ? 0.55f : 0.18f);
+        var level = LevelDb + (target - LevelDb) * (target > LevelDb ? 0.55f : 0.18f);
+        LevelDb = MathF.Abs(target - level) < SnapThresholdDb ? target : level;
 
         var samplePeak = Math.Clamp(snapshot.PeakDb, AudioLevelSnapshot.MinimumDb, AudioLevelSnapshot.MaximumDb);
         if (samplePeak >= PeakDb)

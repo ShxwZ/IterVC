@@ -54,6 +54,17 @@ public sealed class CompactAudioMeter : Control
     public IBrush PeakBrush { get => GetValue(PeakBrushProperty); set => SetValue(PeakBrushProperty, value); }
     public IBrush ThresholdBrush { get => GetValue(ThresholdBrushProperty); set => SetValue(ThresholdBrushProperty, value); }
 
+    private Pen? _peakPen;
+    private Pen? _thresholdPen;
+
+    // Render runs up to 20 times per second per meter: reuse the pens while the brush is the same.
+    private static Pen GetPen(ref Pen? cache, IBrush brush)
+    {
+        if (cache is null || !ReferenceEquals(cache.Brush, brush))
+            cache = new Pen(brush, 1);
+        return cache;
+    }
+
     public override void Render(DrawingContext context)
     {
         base.Render(context);
@@ -82,13 +93,13 @@ public sealed class CompactAudioMeter : Control
             }
 
             var peakX = bounds.Width * Normalize(PeakDb);
-            context.DrawLine(new Pen(PeakBrush, 1), new Point(peakX, 0), new Point(peakX, bounds.Height));
+            context.DrawLine(GetPen(ref _peakPen, PeakBrush), new Point(peakX, 0), new Point(peakX, bounds.Height));
         }
 
         if (ThresholdDb is { } threshold)
         {
             var thresholdX = bounds.Width * Normalize(threshold);
-            context.DrawLine(new Pen(ThresholdBrush, 1),
+            context.DrawLine(GetPen(ref _thresholdPen, ThresholdBrush),
                 new Point(thresholdX, 0), new Point(thresholdX, bounds.Height));
         }
     }
