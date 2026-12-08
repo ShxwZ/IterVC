@@ -67,6 +67,12 @@ public sealed class DeviceProfileTexts : ObservableObject
     public string AppliedPartially(string name, string unavailable) => Pick(
         $"Perfil «{name}» aplicado, pero no están disponibles: {unavailable}.",
         $"Profile “{name}” applied, but these are unavailable: {unavailable}.");
+    public string Restored => Pick(
+        "Dispositivos anteriores a SteamVR restaurados.",
+        "Devices from before SteamVR restored.");
+    public string RestoredPartially(string unavailable) => Pick(
+        $"Dispositivos anteriores a SteamVR restaurados, pero no están disponibles: {unavailable}.",
+        $"Devices from before SteamVR restored, but these are unavailable: {unavailable}.");
     public string Saved(string name) => Pick($"Perfil «{name}» guardado.", $"Profile “{name}” saved.");
     public string ConfirmDelete(string name) => Pick(
         $"¿Eliminar el perfil «{name}»? No afecta a los dispositivos seleccionados.",

@@ -33,6 +33,23 @@ public sealed class AudioDeviceProfile
 }
 
 /// <summary>
+/// Device selection saved when a SteamVR session applied its profile, so the previous desktop
+/// selection can be restored when the session ends (even after a crash or reboot mid-session).
+/// </summary>
+public sealed class SteamVrDeviceSnapshot
+{
+    public string? OutputDeviceId { get; set; }
+    public string? VbCableDeviceId { get; set; }
+    public string? MicrophoneDeviceId { get; set; }
+
+    /// <summary>Profile that was active before the session, or null when none was.</summary>
+    public string? ActiveDeviceProfileId { get; set; }
+
+    /// <summary>Profile the SteamVR session applied; restoring only happens while it is still in use.</summary>
+    public string? AppliedProfileId { get; set; }
+}
+
+/// <summary>
 /// Configuración persistida de la aplicación (settings.json).
 /// </summary>
 public sealed class AppSettings
@@ -156,4 +173,36 @@ public sealed class AppSettings
 
     /// <summary>Whether the portable Windows startup registration notice has been acknowledged.</summary>
     public bool StartupRegistrationNoticeAcknowledged { get; set; }
+
+    // ----------------------------------------------------------------
+    // Optional SteamVR integration. Every field is additive and defaults to "off",
+    // so files written by older versions load unchanged without a schema bump.
+    // ----------------------------------------------------------------
+
+    /// <summary>Master switch: watch for SteamVR sessions. Off by default.</summary>
+    public bool SteamVrIntegrationEnabled { get; set; }
+
+    /// <summary>Register IterVC as a SteamVR startup overlay app.</summary>
+    public bool StartWithSteamVr { get; set; }
+
+    /// <summary>Show the IterVC panel in the SteamVR dashboard.</summary>
+    public bool SteamVrDashboardPanelEnabled { get; set; } = true;
+
+    /// <summary>Expose IterVC actions to SteamVR controller bindings.</summary>
+    public bool SteamVrControllerActionsEnabled { get; set; } = true;
+
+    /// <summary>Vibrate the controllers to confirm a controller action.</summary>
+    public bool SteamVrHapticsEnabled { get; set; } = true;
+
+    /// <summary>Profile applied when a SteamVR session starts, or null to leave the devices alone.</summary>
+    public string? SteamVrProfileId { get; set; }
+
+    /// <summary>Restore the previous devices when the session ends, if the SteamVR profile is still in use.</summary>
+    public bool RestoreDevicesAfterSteamVr { get; set; } = true;
+
+    /// <summary>Selection to restore after the current (or interrupted) SteamVR session, if any.</summary>
+    public SteamVrDeviceSnapshot? SteamVrPreviousSelection { get; set; }
+
+    /// <summary>Whether the IterVC manifest is registered in SteamVR, so it can be removed after opting out.</summary>
+    public bool SteamVrManifestRegistered { get; set; }
 }

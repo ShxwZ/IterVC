@@ -159,40 +159,78 @@ public sealed partial class DeviceProfilesViewModel : ViewModelBase
             NameError = DescribeProblem(ValidateEditName(value));
     }
 
-    private async Task ApplyProfileAsync(AudioDeviceProfile profile)
+    private async Task<bool> ApplyProfileAsync(AudioDeviceProfile profile)
+    {
+        var unavailable = ApplyDevices(profile.OutputDeviceId, profile.VbCableDeviceId, profile.MicrophoneDeviceId);
+        UpdateModified();
+        StatusMessage = unavailable.Count == 0
+            ? Texts.Applied(profile.Name)
+            : Texts.AppliedPartially(profile.Name, string.Join(", ", unavailable));
+        await PersistAsync(profile.Id);
+        return unavailable.Count == 0;
+    }
+
+    /// <summary>
+    /// Applies a profile on behalf of an automation (a SteamVR session), exactly as if the user had picked
+    /// it. Returns true when every saved device was available.
+    /// </summary>
+    internal Task<bool> ApplyProfileForAutomationAsync(AudioDeviceProfile profile)
+    {
+        CloseEditors();
+        SelectWithoutApplying(profile);
+        return ApplyProfileAsync(profile);
+    }
+
+    /// <summary>
+    /// Restores a saved device selection, which is not necessarily a profile, and marks
+    /// <paramref name="activeProfileId"/> as the selected profile without applying it again.
+    /// A null device id keeps the current selection for that device. Returns true when every device was available.
+    /// </summary>
+    internal async Task<bool> RestoreSelectionAsync(string? outputDeviceId, string? vbCableDeviceId,
+        string? microphoneDeviceId, string? activeProfileId)
+    {
+        CloseEditors();
+        var unavailable = ApplyDevices(outputDeviceId, vbCableDeviceId, microphoneDeviceId);
+        SelectWithoutApplying(Profiles.FirstOrDefault(profile => profile.Id == activeProfileId));
+        UpdateModified();
+        StatusMessage = unavailable.Count == 0
+            ? Texts.Restored
+            : Texts.RestoredPartially(string.Join(", ", unavailable));
+        await PersistAsync(SelectedProfile?.Id);
+        return unavailable.Count == 0;
+    }
+
+    /// <summary>Sets the three existing selections and returns the kinds of device that were unavailable.</summary>
+    private List<string> ApplyDevices(string? outputDeviceId, string? vbCableDeviceId, string? microphoneDeviceId)
     {
         var unavailable = new List<string>();
         _applying = true;
         try
         {
-            if (profile.OutputDeviceId is not null)
+            if (outputDeviceId is not null)
             {
-                var device = _audio.OutputDevices.FirstOrDefault(item => item.Id == profile.OutputDeviceId);
+                var device = _audio.OutputDevices.FirstOrDefault(item => item.Id == outputDeviceId);
                 if (device is null) unavailable.Add(Texts.KindReference);
                 else _audio.SelectedOutputDevice = device;
             }
 
-            if (profile.VbCableDeviceId is not null)
+            if (vbCableDeviceId is not null)
             {
-                var device = _audio.VbCableDevices.FirstOrDefault(item => item.Id == profile.VbCableDeviceId);
+                var device = _audio.VbCableDevices.FirstOrDefault(item => item.Id == vbCableDeviceId);
                 if (device is null) unavailable.Add(Texts.KindCable);
                 else _audio.SelectedVbCableDevice = device;
             }
 
-            if (profile.MicrophoneDeviceId is not null)
+            if (microphoneDeviceId is not null)
             {
-                var device = _audio.Microphone.InputDevices.FirstOrDefault(item => item.Id == profile.MicrophoneDeviceId);
+                var device = _audio.Microphone.InputDevices.FirstOrDefault(item => item.Id == microphoneDeviceId);
                 if (device is null) unavailable.Add(Texts.KindMicrophone);
                 else _audio.Microphone.SelectedDevice = device;
             }
         }
         finally { _applying = false; }
 
-        UpdateModified();
-        StatusMessage = unavailable.Count == 0
-            ? Texts.Applied(profile.Name)
-            : Texts.AppliedPartially(profile.Name, string.Join(", ", unavailable));
-        await PersistAsync(profile.Id);
+        return unavailable;
     }
 
     [RelayCommand]

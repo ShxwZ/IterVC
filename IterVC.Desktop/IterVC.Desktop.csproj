@@ -34,6 +34,7 @@
   <ItemGroup>
     <ProjectReference Include="..\IterVC.Core\IterVC.Core.csproj" />
     <ProjectReference Include="..\IterVC.Audio\IterVC.Audio.csproj" />
+    <ProjectReference Include="..\IterVC.SteamVR\IterVC.SteamVR.csproj" />
   </ItemGroup>
 
   <!-- Register the native DLL *before* publishing: the .NET single-file bundler
@@ -41,6 +42,13 @@
   <ItemGroup Condition="'$(OS)' == 'Windows_NT'">
     <Content Include="..\native\iter_vc_rnnoise\target\x86_64-pc-windows-msvc\release\iter_vc_rnnoise.dll"
              Link="iter_vc_rnnoise.dll"
+             CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest"
+             ExcludeFromSingleFile="false" />
+    <!-- Valve's OpenVR loader (BSD-3-Clause, see ThirdParty/OpenVR). Only loaded when the
+         optional SteamVR integration is enabled and SteamVR is running. -->
+    <Content Include="..\ThirdParty\OpenVR\openvr_api.dll"
+             Link="openvr_api.dll"
              CopyToOutputDirectory="PreserveNewest"
              CopyToPublishDirectory="PreserveNewest"
              ExcludeFromSingleFile="false" />

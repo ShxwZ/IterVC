@@ -2,6 +2,8 @@ using Avalonia;
 using IterVC.Audio;
 using IterVC.Core.Interfaces;
 using IterVC.Core.Localization;
+using IterVC.Core.SteamVr;
+using IterVC.SteamVR;
 using IterVC.Desktop.Services;
 using IterVC.Desktop.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,7 +28,7 @@ internal static class Program
         using var instance = SingleInstanceCoordinator.Acquire();
         if (!instance.IsPrimary)
         {
-            if (!launchOptions.IsWindowsStartup)
+            if (launchOptions.ShouldActivatePrimaryInstance)
             {
                 try { instance.NotifyPrimaryAsync().GetAwaiter().GetResult(); }
                 catch { /* A primary process may be terminating; do not initialize a duplicate. */ }
@@ -191,13 +193,25 @@ internal static class Program
             sp.GetRequiredService<ApplicationsViewModel>(),
             sp.GetRequiredService<UpdateViewModel>(),
             sp.GetRequiredService<ILogger<LanguageViewModel>>()));
+        var steamVrDirectory = Path.Combine(Path.GetDirectoryName(logsDirectory)!, "SteamVR");
+        services.AddSingleton(new SteamVrHostPaths(
+            Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "IterVC.exe"),
+            steamVrDirectory,
+            Path.Combine(steamVrDirectory, "dashboard_icon.png")));
+        services.AddSingleton<ISteamVrService>(sp => new SteamVrService(
+            sp.GetRequiredService<SteamVrHostPaths>(),
+            sp.GetRequiredService<ILogger<SteamVrService>>()));
+        services.AddSingleton(sp => new SteamVrSettingsViewModel(
+            sp.GetRequiredService<ISettingsService>(),
+            sp.GetRequiredService<AudioRoutingViewModel>().Profiles));
         services.AddSingleton(sp => new SettingsViewModel(
             sp.GetRequiredService<LanguageViewModel>(),
             sp.GetRequiredService<HotkeysViewModel>(),
             sp.GetRequiredService<UpdateViewModel>(),
             sp.GetRequiredService<TraySettingsViewModel>(),
             sp.GetRequiredService<DiagnosticsViewModel>(),
-            sp.GetRequiredService<StartupSettingsViewModel>()));
+            sp.GetRequiredService<StartupSettingsViewModel>(),
+            sp.GetRequiredService<SteamVrSettingsViewModel>()));
         services.AddSingleton<TraySettingsViewModel>();
         services.AddSingleton(sp => new MainViewModel(
             sp.GetRequiredService<IDeviceService>(),

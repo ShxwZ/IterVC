@@ -1,0 +1,207 @@
+using IterVC.Core.Interfaces;
+using IterVC.Core.Models;
+using IterVC.Core.Settings;
+using IterVC.Desktop.Services;
+using IterVC.Desktop.ViewModels;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Moq;
+
+namespace IterVC.Tests;
+
+[TestClass]
+public sealed class SteamVrViewModelTests
+{
+    [TestMethod]
+    public void Settings_ListDoNotChangePlusEveryProfileAndHydrateTheChoice()
+    {
+        var (audio, settings) = CreateAudio();
+        HydrateProfiles(audio);
+        var viewModel = new SteamVrSettingsViewModel(settings, audio.Profiles);
+
+        viewModel.Hydrate(new AppSettings { SteamVrIntegrationEnabled = true, SteamVrProfileId = "vr" });
+
+        CollectionAssert.AreEqual(new string?[] { null, "desk", "vr" },
+            viewModel.ProfileOptions.Select(option => option.ProfileId).ToArray());
+        Assert.AreEqual("vr", viewModel.SelectedProfileOption?.ProfileId);
+        Assert.IsTrue(viewModel.IsEnabled);
+        Assert.IsTrue(viewModel.HasProfiles);
+    }
+
+    [TestMethod]
+    public void Settings_PersistChangesAndAnnounceThoseThatAffectTheService()
+    {
+        var (audio, settings) = CreateAudio();
+        HydrateProfiles(audio);
+        var viewModel = new SteamVrSettingsViewModel(settings, audio.Profiles);
+        viewModel.Hydrate(settings.Current);
+        var announcements = 0;
+        viewModel.ConfigurationChanged += (_, _) => announcements++;
+
+        viewModel.IsEnabled = true;
+        viewModel.StartWithSteamVr = true;
+        viewModel.RestoreAfterSession = false;
+        viewModel.SelectedProfileOption = viewModel.ProfileOptions.Single(option => option.ProfileId == "vr");
+
+        Assert.IsTrue(settings.Current.SteamVrIntegrationEnabled);
+        Assert.IsTrue(settings.Current.StartWithSteamVr);
+        Assert.IsFalse(settings.Current.RestoreDevicesAfterSteamVr);
+        Assert.AreEqual("vr", settings.Current.SteamVrProfileId);
+        Assert.AreEqual(2, announcements, "Only the integration switches reconfigure the service.");
+    }
+
+    [TestMethod]
+    public void Settings_DeletingTheChosenProfileFallsBackToDoNotChange()
+    {
+        var (audio, settings) = CreateAudio();
+        HydrateProfiles(audio);
+        settings.Current.SteamVrProfileId = "vr";
+        var viewModel = new SteamVrSettingsViewModel(settings, audio.Profiles);
+        viewModel.Hydrate(settings.Current);
+
+        audio.Profiles.Profiles.Remove(audio.Profiles.Profiles.Single(profile => profile.Id == "vr"));
+
+        Assert.IsNull(settings.Current.SteamVrProfileId);
+        Assert.IsNull(viewModel.SelectedProfileOption?.ProfileId);
+        Assert.AreEqual(2, viewModel.ProfileOptions.Count);
+    }
+
+    [TestMethod]
+    public async Task Profiles_AutomationApplyReportsWhetherEveryDeviceWasAvailable()
+    {
+        var (audio, _) = CreateAudio();
+        HydrateProfiles(audio);
+        var vr = audio.Profiles.Profiles.Single(profile => profile.Id == "vr");
+
+        Assert.IsTrue(await audio.Profiles.ApplyProfileForAutomationAsync(vr));
+        Assert.AreEqual("headset", audio.SelectedOutputDevice?.Id);
+        Assert.AreSame(vr, audio.Profiles.SelectedProfile);
+
+        vr.MicrophoneDeviceId = "unplugged-mic";
+        Assert.IsFalse(await audio.Profiles.ApplyProfileForAutomationAsync(vr));
+    }
+
+    [TestMethod]
+    public async Task Profiles_RestoreSelectionMarksThePreviousProfileWithoutReapplyingIt()
+    {
+        var (audio, _) = CreateAudio();
+        HydrateProfiles(audio);
+        await audio.Profiles.ApplyProfileForAutomationAsync(audio.Profiles.Profiles.Single(p => p.Id == "vr"));
+
+        var complete = await audio.Profiles.RestoreSelectionAsync("speakers", "cable", "desk-mic", "desk");
+
+        Assert.IsTrue(complete);
+        Assert.AreEqual("speakers", audio.SelectedOutputDevice?.Id);
+        Assert.AreEqual("desk-mic", audio.Microphone.SelectedDevice?.Id);
+        Assert.AreEqual("desk", audio.Profiles.SelectedProfile?.Id);
+        Assert.IsFalse(audio.Profiles.IsSelectedProfileModified);
+    }
+
+    [TestMethod]
+    public async Task Panel_TogglesUseTheSharedActionPathAndProfilesApplyLikeTheSelector()
+    {
+        var main = CreateMain(out var audio);
+        HydrateProfiles(audio);
+        var actions = new List<HotkeyAction>();
+        using var panel = new VrPanelViewModel(main, new SteamVrTexts(Core.Localization.LocalizationService.Instance),
+            action => { actions.Add(action); return Task.CompletedTask; });
+
+        await panel.ToggleRoutingCommand.ExecuteAsync(null);
+        await panel.ToggleMicrophoneCommand.ExecuteAsync(null);
+        await panel.ToggleApplicationsMuteCommand.ExecuteAsync(null);
+        CollectionAssert.AreEqual(new[]
+        {
+            HotkeyAction.ToggleRouting, HotkeyAction.ToggleMicrophone, HotkeyAction.ToggleApplicationsMute
+        }, actions);
+
+        Assert.AreEqual(2, panel.Profiles.Count);
+        panel.Profiles.Single(item => item.Profile.Id == "vr").ApplyCommand.Execute(null);
+        Assert.AreEqual("vr", audio.Profiles.SelectedProfile?.Id);
+        Assert.IsTrue(panel.Profiles.Single(item => item.Profile.Id == "vr").IsActive);
+        Assert.IsFalse(panel.Profiles.Single(item => item.Profile.Id == "desk").IsActive);
+        Assert.AreEqual("headset", audio.SelectedOutputDevice?.Id);
+
+        var wasEnabled = panel.IsOscEnabled;
+        panel.ToggleOscCommand.Execute(null);
+        Assert.AreNotEqual(wasEnabled, panel.IsOscEnabled);
+        await main.DisposeAsync();
+    }
+
+    private static void HydrateProfiles(AudioRoutingViewModel audio)
+    {
+        audio.RefreshDevices();
+        audio.Microphone.RefreshDevices();
+        audio.SelectedOutputDevice = audio.OutputDevices.Single(device => device.Id == "speakers");
+        audio.SelectedVbCableDevice = audio.VbCableDevices.Single(device => device.Id == "cable");
+        audio.Microphone.SelectedDevice = audio.Microphone.InputDevices.Single(device => device.Id == "desk-mic");
+        audio.Profiles.Hydrate(new AppSettings
+        {
+            DeviceProfiles =
+            [
+                new AudioDeviceProfile
+                {
+                    Id = "desk", Name = "Desk", OutputDeviceId = "speakers", VbCableDeviceId = "cable",
+                    MicrophoneDeviceId = "desk-mic"
+                },
+                new AudioDeviceProfile
+                {
+                    Id = "vr", Name = "VR", OutputDeviceId = "headset", VbCableDeviceId = "cable",
+                    MicrophoneDeviceId = "headset-mic"
+                }
+            ],
+            ActiveDeviceProfileId = "desk"
+        });
+    }
+
+    private static (AudioRoutingViewModel Audio, SteamVrProfileAutomationTests.InMemorySettingsService Settings) CreateAudio()
+    {
+        var settings = new SteamVrProfileAutomationTests.InMemorySettingsService();
+        var router = Mock.Of<IAudioRouterService>();
+        var devices = CreateDevices();
+        var applications = new ApplicationsViewModel(Mock.Of<IApplicationAudioService>(), router, settings,
+            NullLogger<ApplicationsViewModel>.Instance, new TextsViewModel());
+        var microphone = new MicrophoneViewModel(router, Mock.Of<IMicrophoneService>(), devices.Object, settings,
+            NullLogger<MicrophoneViewModel>.Instance);
+        var noiseGate = new NoiseGateViewModel(router, settings, NullLogger<NoiseGateViewModel>.Instance);
+        var audio = new AudioRoutingViewModel(router, devices.Object, settings, applications, microphone, noiseGate,
+            NullLogger<AudioRoutingViewModel>.Instance);
+        return (audio, settings);
+    }
+
+    private static MainViewModel CreateMain(out AudioRoutingViewModel audio)
+    {
+        var (createdAudio, settings) = CreateAudio();
+        audio = createdAudio;
+        var texts = new TextsViewModel();
+        var osc = new OscChatboxViewModel(Mock.Of<IOscChatboxWorker>(), settings,
+            NullLogger<OscChatboxViewModel>.Instance);
+        var updates = new UpdateViewModel(Mock.Of<IUpdateService>(), settings,
+            Mock.Of<IExternalUrlLauncher>(), texts, NullLogger<UpdateViewModel>.Instance);
+        var hotkeys = new HotkeysViewModel(Mock.Of<IGlobalHotkeyService>(), settings, texts);
+        var language = new LanguageViewModel(Core.Localization.LocalizationService.Instance, settings,
+            texts, hotkeys, audio.Applications, updates, NullLogger<LanguageViewModel>.Instance);
+        var settingsViewModel = new SettingsViewModel(language, hotkeys, updates);
+        return new MainViewModel(CreateDevices().Object, audio, settings, NullLogger<MainViewModel>.Instance,
+            osc, settingsViewModel);
+    }
+
+    private static Mock<IDeviceService> CreateDevices()
+    {
+        var outputs = new[]
+        {
+            new AudioDeviceInfo { Id = "speakers", Name = "Speakers", Kind = AudioDeviceKind.Output, IsDefault = true },
+            new AudioDeviceInfo { Id = "headset", Name = "Headset", Kind = AudioDeviceKind.Output },
+            new AudioDeviceInfo { Id = "cable", Name = "VB-Cable", Kind = AudioDeviceKind.Output }
+        };
+        var inputs = new[]
+        {
+            new AudioDeviceInfo { Id = "desk-mic", Name = "Desk mic", Kind = AudioDeviceKind.Input, IsDefault = true },
+            new AudioDeviceInfo { Id = "headset-mic", Name = "Headset mic", Kind = AudioDeviceKind.Input }
+        };
+        var devices = new Mock<IDeviceService>();
+        devices.Setup(service => service.GetOutputDevices()).Returns(outputs);
+        devices.Setup(service => service.GetInputDevices()).Returns(inputs);
+        devices.Setup(service => service.FindVbCableDevice()).Returns(outputs[2]);
+        return devices;
+    }
+}

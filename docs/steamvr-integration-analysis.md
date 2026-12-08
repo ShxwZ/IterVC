@@ -1,6 +1,8 @@
 # SteamVR integration: in-VR interface and per-session device profiles
 
-**Scope:** design analysis against `master` at [9b7c0c7](https://github.com/ShxwZ/IterVC/commit/9b7c0c7c18d4ebbf558c1b72efc7ef6fdfef595e), plus the device-profile work currently on `fix/semaforo` (commits `25dd623`…`87f38f2`). This document proposes an approach. It changes no code, runtime behavior or public API. Statements marked **(verify)** must be confirmed in the spike described in section 9 before implementation starts.
+**Scope:** design analysis against `master` at [9b7c0c7](https://github.com/ShxwZ/IterVC/commit/9b7c0c7c18d4ebbf558c1b72efc7ef6fdfef595e), plus the device-profile work on `fix/semaforo`. Statements marked **(verify)** were open questions when this was written.
+
+> **Status:** implemented on `fix/semaforo` together with the device profiles (all three phases). Decisions taken: `ISteamVrService` in `IterVC.Core` and a new `IterVC.SteamVR` project; OpenVR v2.18.4 vendored under `ThirdParty/OpenVR`; Direct3D 11 through a minimal hand-written interop instead of a NuGet binding; a profile picked in the VR panel counts as a manual change. The spike questions were settled as follows: IterVC connects first as `VRApplication_Background` (documented never to start SteamVR) and only then as `VRApplication_Overlay`; Avalonia renders the panel off-screen through `EmbeddableControlRoot` with the application styles, and input goes through hit testing plus automation providers (public API). Still to confirm on real hardware: SteamVR's behavior when an overlay app stays alive after `VREvent_Quit`, the manifest JSON keys and the dashboard panel size. User guide: `docs-site/src/content/docs/guides/steamvr.md`.
 
 ## Executive summary
 

@@ -540,6 +540,68 @@
 				</ScrollViewer>
 			</TabItem>
 
+			<!-- Optional SteamVR integration -->
+			<TabItem Header="{Binding Settings.SteamVr.Texts.TabTitle}" IsVisible="{Binding Settings.SteamVr, Converter={x:Static ObjectConverters.IsNotNull}}">
+				<ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+					<StackPanel Spacing="10" Margin="0,4,8,8">
+						<StackPanel Spacing="3">
+							<CheckBox Content="{Binding Settings.SteamVr.Texts.Enable}" IsChecked="{Binding Settings.SteamVr.IsEnabled}" />
+							<TextBlock Text="{Binding Settings.SteamVr.Texts.EnableHelp}" TextWrapping="Wrap" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" Margin="28,0,0,0" />
+						</StackPanel>
+						<Border Background="{DynamicResource SurfaceRaisedBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="6" Padding="10,7">
+							<StackPanel Spacing="3">
+								<StackPanel Orientation="Horizontal" Spacing="8">
+									<Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{DynamicResource SuccessBrush}" IsVisible="{Binding Settings.SteamVr.IsConnected}" />
+									<Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{DynamicResource TextMutedBrush}" IsVisible="{Binding !Settings.SteamVr.IsConnected}" />
+									<TextBlock Text="{Binding Settings.SteamVr.StatusText}" FontSize="12" FontWeight="SemiBold" />
+								</StackPanel>
+								<TextBlock Text="{Binding Settings.SteamVr.LastAutomationMessage}" TextWrapping="Wrap" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}" IsVisible="{Binding Settings.SteamVr.LastAutomationMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+							</StackPanel>
+						</Border>
+
+						<StackPanel Spacing="10" IsEnabled="{Binding Settings.SteamVr.IsEnabled}">
+							<Separator Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,4" />
+							<TextBlock Text="{Binding Settings.SteamVr.Texts.SessionTitle}" FontWeight="Bold" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" />
+							<StackPanel Spacing="3">
+								<CheckBox Content="{Binding Settings.SteamVr.Texts.StartWithSteamVr}" IsChecked="{Binding Settings.SteamVr.StartWithSteamVr}" />
+								<TextBlock Text="{Binding Settings.SteamVr.Texts.StartWithSteamVrHelp}" TextWrapping="Wrap" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" Margin="28,0,0,0" />
+							</StackPanel>
+
+							<TextBlock Text="{Binding Settings.SteamVr.Texts.ProfileTitle}" FontWeight="Bold" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" Margin="0,6,0,0" />
+							<StackPanel Spacing="4">
+								<TextBlock Text="{Binding Settings.SteamVr.Texts.ProfileLabel}" Classes="label" />
+								<ComboBox ItemsSource="{Binding Settings.SteamVr.ProfileOptions}" SelectedItem="{Binding Settings.SteamVr.SelectedProfileOption}" MaxWidth="360" HorizontalAlignment="Left" />
+								<TextBlock Text="{Binding Settings.SteamVr.Texts.NoProfiles}" TextWrapping="Wrap" FontSize="10" Foreground="{DynamicResource WarningTextBrush}" IsVisible="{Binding !Settings.SteamVr.HasProfiles}" />
+								<TextBlock Text="{Binding Settings.SteamVr.Texts.ProfileHelp}" TextWrapping="Wrap" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" />
+							</StackPanel>
+							<StackPanel Spacing="3">
+								<CheckBox Content="{Binding Settings.SteamVr.Texts.Restore}" IsChecked="{Binding Settings.SteamVr.RestoreAfterSession}" />
+								<TextBlock Text="{Binding Settings.SteamVr.Texts.RestoreHelp}" TextWrapping="Wrap" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" Margin="28,0,0,0" />
+							</StackPanel>
+
+							<Separator Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,4" />
+							<TextBlock Text="{Binding Settings.SteamVr.Texts.PanelTitle}" FontWeight="Bold" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" />
+							<StackPanel Spacing="3">
+								<CheckBox Content="{Binding Settings.SteamVr.Texts.ShowPanel}" IsChecked="{Binding Settings.SteamVr.ShowDashboardPanel}" />
+								<TextBlock Text="{Binding Settings.SteamVr.Texts.ShowPanelHelp}" TextWrapping="Wrap" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" Margin="28,0,0,0" />
+							</StackPanel>
+
+							<Separator Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,4" />
+							<TextBlock Text="{Binding Settings.SteamVr.Texts.ControllersTitle}" FontWeight="Bold" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" />
+							<StackPanel Spacing="3">
+								<CheckBox Content="{Binding Settings.SteamVr.Texts.ControllerActions}" IsChecked="{Binding Settings.SteamVr.ControllerActionsEnabled}" />
+								<TextBlock Text="{Binding Settings.SteamVr.Texts.ControllerActionsHelp}" TextWrapping="Wrap" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" Margin="28,0,0,0" />
+							</StackPanel>
+							<CheckBox Content="{Binding Settings.SteamVr.Texts.Haptics}" IsChecked="{Binding Settings.SteamVr.HapticsEnabled}" IsEnabled="{Binding Settings.SteamVr.ControllerActionsEnabled}" />
+						</StackPanel>
+
+						<Border Background="{DynamicResource WarningSurfaceBrush}" BorderBrush="{DynamicResource WarningBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="10,7" Margin="0,6,0,0">
+							<TextBlock Text="{Binding Settings.SteamVr.Texts.RuntimeNote}" TextWrapping="Wrap" FontSize="10" Foreground="{DynamicResource WarningTextBrush}" />
+						</Border>
+					</StackPanel>
+				</ScrollViewer>
+			</TabItem>
+
 			<TabItem x:Name="SettingsTab" Header="{Binding Texts.SettingsTitle}">
 				<ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
 					<StackPanel Spacing="12" Margin="0,4,8,8">

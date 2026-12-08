@@ -1,0 +1,51 @@
+---
+title: SteamVR
+description: Controle IterVC desde SteamVR y cambie de perfil de dispositivos automáticamente al empezar una sesión de VR.
+---
+
+La integración con SteamVR es opcional y está **desactivada de forma predeterminada**. Mientras está desactivada, IterVC no sondea nada y no carga la biblioteca de OpenVR. IterVC nunca inicia SteamVR por su cuenta: solo reacciona cuando SteamVR ya está abierto.
+
+Abra la pestaña **SteamVR** y active **Activar la integración con SteamVR**. La línea de estado indica si IterVC está esperando a SteamVR o conectado a él.
+
+## Iniciar IterVC con SteamVR
+
+**Iniciar IterVC al abrir SteamVR** registra IterVC como app de inicio de SteamVR. También puede activarla en **Ajustes de SteamVR › Inicio/Apagado › Elegir apps de inicio**.
+
+- Cuando SteamVR inicia IterVC, la ventana de escritorio permanece oculta; IterVC sigue disponible en la bandeja del sistema.
+- Si IterVC ya estaba abierto, el segundo inicio se cierra sin traer la ventana al frente.
+- El registro apunta al ejecutable actual. Si mueve una versión portable, IterVC registra la nueva ubicación la próxima vez que se conecte a SteamVR.
+- Si desactiva la integración con SteamVR cerrado, IterVC elimina el registro la próxima vez que SteamVR se abra.
+
+## Perfil de dispositivos para sesiones de VR
+
+Elija un perfil en **Perfil al abrir SteamVR** (antes cree perfiles en la pestaña de dispositivos). Cuando empieza una sesión de SteamVR, IterVC:
+
+1. Guarda su dispositivo de referencia, cable virtual y micrófono actuales.
+2. Espera hasta 20 segundos a los dispositivos del perfil, porque los dispositivos de audio del visor suelen aparecer unos segundos después de abrir SteamVR.
+3. Aplica el perfil, o los dispositivos disponibles tras la espera.
+
+Con **Restaurar los dispositivos anteriores al cerrar SteamVR**, IterVC vuelve a los anteriores al terminar la sesión, pero solo si sigue usando el perfil de SteamVR. Si cambió de dispositivo durante la sesión, se respeta su cambio. Si IterVC o Windows se cerraron a mitad de una sesión, la restauración se hace la próxima vez que IterVC se inicie sin SteamVR.
+
+Elija **No cambiar los dispositivos** para no usar esta automatización.
+
+## Panel en el menú de SteamVR
+
+**Mostrar el panel de IterVC en el menú de SteamVR** añade una pestaña de IterVC al menú (dashboard) de SteamVR. Apunte con el mando para:
+
+- activar o desactivar el ruteo, el micrófono, el silencio de las aplicaciones y el chatbox OSC;
+- aplicar un perfil de dispositivos;
+- incluir o excluir aplicaciones capturadas;
+- ver los medidores de nivel.
+
+El panel solo se dibuja mientras es visible en el visor. Los ajustes que necesitan teclado siguen en la ventana de escritorio.
+
+## Acciones para los mandos
+
+Con **Acciones para los mandos** activado, IterVC ofrece tres acciones a SteamVR Input: activar/desactivar micrófono, activar/desactivar ruteo y silenciar/activar aplicaciones. Por defecto no se asigna ningún botón, para no interferir con el juego. Asigne botones en **SteamVR › Ajustes › Mandos › Gestionar asignaciones de mandos › IterVC**.
+
+**Vibrar para confirmar una acción** produce una vibración corta tras una acción del mando.
+
+## Limitaciones
+
+- El panel y las acciones de los mandos solo funcionan si el juego usa SteamVR. No aparecen si el juego usa el runtime de Oculus/Meta o el runtime VDXR de Virtual Desktop. El cambio de perfil sí funciona en esos casos, porque solo depende de que SteamVR esté abierto.
+- Solo se puede vincular un perfil a las sesiones de SteamVR.
