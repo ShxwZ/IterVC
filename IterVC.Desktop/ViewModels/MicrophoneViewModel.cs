@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using IterVC.Core.Helpers;
 using IterVC.Core.Interfaces;
 using IterVC.Core.Models;
 using IterVC.Core.Settings;
@@ -37,7 +38,22 @@ public sealed partial class MicrophoneViewModel : ViewModelBase
     [ObservableProperty] private AudioDeviceInfo? _selectedDevice;
     [ObservableProperty] private bool _isEnabled = true;
     [ObservableProperty] private bool _monitor;
-    [ObservableProperty] private float _boost = 1f;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BoostDb))]
+    private float _boost = 1f;
+
+    public const float BoostMinimumDb = -6f;
+    public const float BoostMaximumDb = 9.5f;
+
+    /// <summary>
+    /// Slider position for <see cref="Boost"/> in dB (0.5x at the left end, 3x at the right end).
+    /// The setting stays a linear multiplier.
+    /// </summary>
+    public float BoostDb
+    {
+        get => GainMath.LinearToDb(Boost, BoostMinimumDb, BoostMaximumDb);
+        set => Boost = GainMath.SliderDbToLinear(value, BoostMinimumDb, BoostMaximumDb, 0.5f, 3f);
+    }
 
     public async Task HydrateAsync(AppSettings settings, CancellationToken cancellationToken = default)
     {

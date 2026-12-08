@@ -42,7 +42,7 @@ public sealed class AudioRouterService : IAudioRouterService
     private readonly ConcurrentDictionary<int, SemaphoreSlim> _appSourceTransitions = new();
     private readonly MixingSampleProvider _applicationsMixer;
     private readonly LevelMeterSampleProvider _applicationsOutputMeter;
-    private float _appsVolume = 1.0f;
+    private volatile float _appsVolume = 1.0f;
     private bool _applicationsMuted;
     private int _disposed;
 
@@ -130,7 +130,10 @@ public sealed class AudioRouterService : IAudioRouterService
 
         _mainMixer.AddMixerInput(_applicationsOutputMeter);
         _preProtectionDiagnostics = new PreProtectionDiagnosticsSampleProvider(_mainMixer);
-        _outputProtection = new OutputProtectionSampleProvider(_preProtectionDiagnostics);
+        // The limiter turns gain above the ceiling into loudness; the soft clipper after it only
+        // catches what slips through. Diagnostics stay before both to keep reporting raw overs.
+        _outputProtection = new OutputProtectionSampleProvider(
+            new BusLimiterSampleProvider(_preProtectionDiagnostics));
         _routedOutputMeter = new LevelMeterSampleProvider(_outputProtection);
 
         var device = _enumerator.GetDevice(vbCableDeviceId);
@@ -237,6 +240,9 @@ public sealed class AudioRouterService : IAudioRouterService
         var meter = new LevelMeterSampleProvider(volume);
 
         _appSources[processId] = new AppSource(capture, volume, meter, sourceLabel);
+        // A volume or mute change between creating the provider and registering the source
+        // only updated the sources already registered: apply the current gain again.
+        volume.Volume = GetEffectiveApplicationsGain();
         _applicationsMixer.AddMixerInput(meter);
 
         Debug.WriteLine($"[Router] App {processId} añadida al mixer correctamente");
@@ -334,7 +340,7 @@ public sealed class AudioRouterService : IAudioRouterService
                 Buffer.BlockCopy(samples, 0, bytes, 0, read * sizeof(float));
 
                 if (IsRouting)
-                _routedMicrophoneBuffer.Write(bytes, 0, read * sizeof(float));
+                    _routedMicrophoneBuffer.Write(bytes, 0, read * sizeof(float));
                 if (_monitorMicRequested)
                     _monitorMicrophoneBuffer.Write(bytes, 0, read * sizeof(float));
                 _microphoneProcessingMetrics.Record(started);

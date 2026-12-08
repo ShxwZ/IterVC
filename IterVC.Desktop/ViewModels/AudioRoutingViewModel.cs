@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using IterVC.Core.Helpers;
 using IterVC.Core.Interfaces;
 using IterVC.Core.Models;
 using IterVC.Core.Settings;
@@ -58,7 +59,22 @@ public sealed partial class AudioRoutingViewModel : ViewModelBase
     [ObservableProperty] private AudioDeviceInfo? _selectedOutputDevice;
     [ObservableProperty] private AudioDeviceInfo? _selectedVbCableDevice;
     [ObservableProperty] private bool _isRouting;
-    [ObservableProperty] private float _appsVolume = 1f;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AppsGainDb))]
+    private float _appsVolume = 1f;
+
+    public const float AppsGainMinimumDb = -40f;
+    public const float AppsGainMaximumDb = 9.5f;
+
+    /// <summary>
+    /// Slider position for <see cref="AppsVolume"/> in dB, so equal slider steps sound like equal
+    /// changes. The left end mutes (0 %) and the right end is 300 %. The setting stays linear.
+    /// </summary>
+    public float AppsGainDb
+    {
+        get => GainMath.LinearToDb(AppsVolume, AppsGainMinimumDb, AppsGainMaximumDb);
+        set => AppsVolume = GainMath.SliderDbToLinear(value, AppsGainMinimumDb, AppsGainMaximumDb, 0f, 3f);
+    }
 
     public async Task HydrateAsync(AppSettings settings, CancellationToken cancellationToken = default)
     {
