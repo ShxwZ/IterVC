@@ -22,6 +22,7 @@ public sealed class SteamVrService : ISteamVrService
     private static readonly TimeSpan ServerCheckInterval = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan FailedConnectBackoff = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan PointerActivityHold = TimeSpan.FromMilliseconds(600);
+    private static readonly TimeSpan WristDiagnosticInterval = TimeSpan.FromSeconds(10);
     private const int VisibleLoopMilliseconds = 15;
     private const int HiddenLoopMilliseconds = 50;
     private const float DashboardWidthInMeters = 2.0f;
@@ -63,6 +64,9 @@ public sealed class SteamVrService : ISteamVrService
     private float[] _wristLocalTransform = WristMenuGeometry.LocalTransform(SteamVrHand.Left);
     private readonly WristMenuVisibility _wristVisibility = new();
     private DateTime _wristPointerActiveUntilUtc = DateTime.MinValue;
+    private DateTime _nextWristDiagnosticUtc = DateTime.MinValue;
+    private float _closestWristFacing = float.MaxValue;
+    private (float Facing, float Gaze, float Distance) _closestWristMeasurement;
     private readonly TrackedDevicePose_t[] _poses = new TrackedDevicePose_t[OpenVR.k_unMaxTrackedDeviceCount];
 
     private readonly PanelSurface _dashboard = new(SteamVrPanel.Dashboard);
@@ -535,8 +539,10 @@ public sealed class SteamVrService : ISteamVrService
         if (device != _wristDevice)
         {
             var transform = ToHmdMatrix(_wristLocalTransform);
-            overlay.SetOverlayTransformTrackedDeviceRelative(_wrist.Handle, device, ref transform);
+            var attachError = overlay.SetOverlayTransformTrackedDeviceRelative(_wrist.Handle, device, ref transform);
             _wristDevice = device;
+            _logger.LogInformation("Wrist menu attached to the {Hand} controller (device {Device}, {Result})",
+                _wristHand, device, attachError);
         }
 
         system.GetDeviceToAbsoluteTrackingPose(ETrackingUniverseOrigin.TrackingUniverseStanding, 0f, _poses);
@@ -555,11 +561,42 @@ public sealed class SteamVrService : ISteamVrService
         var headForward = Vector3.Normalize(WristMenuGeometry.TransformDirection(headMatrix, -Vector3.UnitZ));
         var visible = _wristVisibility.Update(menuPosition, menuNormal, headPosition, headForward,
             DateTime.UtcNow < _wristPointerActiveUntilUtc);
+        LogWristDiagnostics(visible);
 
         if (visible == _wrist.IsVisible) return;
-        if (visible) overlay.ShowOverlay(_wrist.Handle);
-        else overlay.HideOverlay(_wrist.Handle);
+        var error = visible ? overlay.ShowOverlay(_wrist.Handle) : overlay.HideOverlay(_wrist.Handle);
+        var (facing, gaze, distance) = _wristVisibility.LastMeasurement;
+        _logger.LogInformation(
+            "Wrist menu {State} (facing {Facing:F0}°, gaze {Gaze:F0}°, distance {Distance:F2} m, {Result})",
+            visible ? "shown" : "hidden", facing, gaze, distance, error);
         SetPanelVisible(_wrist, visible);
+    }
+
+    /// <summary>
+    /// While the menu stays hidden, logs the closest it came to appearing every few seconds, so the
+    /// placement can be tuned from real sessions without a debugger.
+    /// </summary>
+    private void LogWristDiagnostics(bool visible)
+    {
+        var measurement = _wristVisibility.LastMeasurement;
+        if (!visible && measurement.FacingDegrees < _closestWristFacing)
+        {
+            _closestWristFacing = measurement.FacingDegrees;
+            _closestWristMeasurement = measurement;
+        }
+
+        if (DateTime.UtcNow < _nextWristDiagnosticUtc) return;
+        _nextWristDiagnosticUtc = DateTime.UtcNow + WristDiagnosticInterval;
+        if (!visible && _closestWristFacing < float.MaxValue)
+        {
+            var (facing, gaze, distance) = _closestWristMeasurement;
+            _logger.LogInformation(
+                "Wrist menu stayed hidden; closest in the last {Seconds} s: facing {Facing:F0}° (needs ≤ 55), " +
+                "gaze {Gaze:F0}° (needs ≤ 40), distance {Distance:F2} m (needs ≤ 0.75)",
+                WristDiagnosticInterval.TotalSeconds, facing, gaze, distance);
+        }
+
+        _closestWristFacing = float.MaxValue;
     }
 
     private void HideWristMenu()

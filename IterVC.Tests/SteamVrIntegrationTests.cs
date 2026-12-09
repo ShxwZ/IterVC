@@ -189,24 +189,42 @@ public sealed class SteamVrIntegrationTests
     }
 
     [DataTestMethod]
-    [DataRow(SteamVrHand.Left, 1f)]
-    [DataRow(SteamVrHand.Right, -1f)]
-    public void WristMenu_FacesUpAndTiltsTowardsTheBody(SteamVrHand hand, float bodySide)
+    [DataRow(SteamVrHand.Left, -1f)]
+    [DataRow(SteamVrHand.Right, 1f)]
+    public void WristMenu_SitsOnTheBackOfTheWristLikeAWatch(SteamVrHand hand, float outerSide)
     {
         var local = WristMenuGeometry.LocalTransform(hand);
         var identity = new float[] { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0 };
 
         var (position, normal) = WristMenuGeometry.MenuPose(identity, local);
 
-        Assert.IsTrue(normal.Y > 0.8f, "The menu lies on top of the forearm, facing up.");
-        Assert.IsTrue(normal.X * bodySide > 0.3f, "The menu tilts towards the body.");
-        Assert.IsTrue(position.Z > 0.05f, "The menu sits behind the controller, on the forearm.");
-        Assert.IsTrue(position.X * bodySide > 0f, "The menu shifts towards the body.");
-        Assert.AreEqual(1f, normal.Length(), 1e-4f);
+        Assert.IsTrue(normal.X * outerSide > 0.99f, "The menu faces the outer side, the back of the hand.");
+        Assert.IsTrue(position.Z > 0.05f, "The menu sits behind the controller head, on the wrist.");
+        Assert.IsTrue(position.X * outerSide > 0f, "The menu sits on the outer side of the hand.");
 
-        // The top edge of the menu points away from the user, so text reads upright when looking down.
-        var top = WristMenuGeometry.TransformDirection(local, Vector3.UnitY);
-        Assert.IsTrue(top.Z < -0.8f);
+        // Top edge away from the user (the thumb side points to the chest), text running towards the fingers.
+        Assert.IsTrue(WristMenuGeometry.TransformDirection(local, Vector3.UnitY).Y < -0.99f);
+        Assert.IsTrue(WristMenuGeometry.TransformDirection(local, Vector3.UnitX).Z * outerSide < -0.99f
+                      || WristMenuGeometry.TransformDirection(local, Vector3.UnitX).Z * outerSide > 0.99f);
+    }
+
+    [TestMethod]
+    public void WristMenu_FacesTheEyesInTheCheckTheWatchPose()
+    {
+        // Left controller held palm down across the chest: back of the hand (-X) up, thumb (+Y) towards the
+        // user (+Z in OpenVR world space), fingers (-Z) pointing to the right. Columns map controller axes.
+        var controller = new float[]
+        {
+            0, 0, -1, 0.1f,
+            -1, 0, 0, 1.2f,
+            0, 1, 0, -0.3f
+        };
+        var head = new Vector3(0, 1.6f, 0);
+        var (position, normal) = WristMenuGeometry.MenuPose(controller, WristMenuGeometry.LocalTransform(SteamVrHand.Left));
+        var toHead = Vector3.Normalize(head - position);
+
+        Assert.IsTrue(Vector3.Dot(normal, toHead) > 0.7f, "The menu must face the eyes when checking the watch.");
+        Assert.IsTrue(new WristMenuVisibility().Update(position, normal, head, -toHead, pointerActive: false));
     }
 
     [TestMethod]
@@ -219,7 +237,7 @@ public sealed class SteamVrIntegrationTests
         var (position, normal) = WristMenuGeometry.MenuPose(controller, local);
         var (_, localNormal) = WristMenuGeometry.MenuPose(new float[] { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0 }, local);
 
-        Assert.IsTrue(position.Y > 1f);
+        Assert.IsTrue(position.Y > 0.9f);
         Assert.IsTrue(position.Z < 0f, "Behind a turned controller is world -Z.");
         Assert.AreEqual(-localNormal.X, normal.X, 1e-4f);
     }
@@ -234,12 +252,12 @@ public sealed class SteamVrIntegrationTests
 
         Assert.IsTrue(visibility.Update(menu, toHead, head, -toHead, pointerActive: false), "Facing the eyes and looked at.");
 
-        // 45° away: outside the show cone but inside the hide cone, so it stays visible.
-        var tilted = Vector3.Normalize(Vector3.Transform(toHead, Quaternion.CreateFromAxisAngle(Vector3.UnitX, 0.785f)));
+        // 62° away: outside the show cone but inside the hide cone, so it stays visible.
+        var tilted = Vector3.Normalize(Vector3.Transform(toHead, Quaternion.CreateFromAxisAngle(Vector3.UnitX, 1.08f)));
         Assert.IsTrue(visibility.Update(menu, tilted, head, -toHead, false));
 
         visibility.Reset();
-        Assert.IsFalse(visibility.Update(menu, tilted, head, -toHead, false), "45° is not enough to appear.");
+        Assert.IsFalse(visibility.Update(menu, tilted, head, -toHead, false), "62° is not enough to appear.");
 
         Assert.IsFalse(visibility.Update(menu, -toHead, head, -toHead, false), "Facing away.");
         Assert.IsFalse(visibility.Update(menu, toHead, head, Vector3.UnitZ, false), "Not looked at.");

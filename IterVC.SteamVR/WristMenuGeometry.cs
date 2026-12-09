@@ -14,26 +14,34 @@ internal static class WristMenuGeometry
     /// <summary>Physical width of the menu: about the size of a large watch face.</summary>
     public const float WidthInMeters = 0.15f;
 
-    // Behind the controller (towards the forearm), slightly above it and towards the body.
-    private const float BackOffset = 0.13f;
-    private const float UpOffset = 0.025f;
-    private const float InwardOffset = 0.02f;
+    // On the back of the wrist: behind the controller head (towards the forearm), on the outer side of the hand.
+    private const float BackOffset = 0.10f;
+    private const float OuterOffset = 0.04f;
+    private const float DownOffset = 0.01f;
 
-    // The menu lies on top of the forearm, tilted towards the body so it faces the eyes more directly.
-    private const float InwardTiltDegrees = 30f;
-
-    /// <summary>Controller-to-menu transform for the given hand.</summary>
+    /// <summary>
+    /// Controller-to-menu transform for the given hand. The menu sits on the back of the wrist like a watch
+    /// face. In the natural "check the watch" pose (palm down, back of the hand towards the face) the back
+    /// of the hand is the controller's outer side (-X for the left hand, +X for the right), the thumb side
+    /// (+Y) points towards the chest and the fingers (-Z) run along the forearm. So the menu faces the outer
+    /// side, its top edge points away from the user (-Y) and its text runs towards the fingers.
+    /// </summary>
     public static float[] LocalTransform(SteamVrHand hand)
     {
-        // Left hand: the body is towards +X, so the menu shifts and tilts that way; mirrored for the right.
-        var side = hand == SteamVrHand.Left ? 1f : -1f;
+        // Outer side of the hand: -X for the left hand, +X for the right one.
+        var outer = hand == SteamVrHand.Left ? -1f : 1f;
 
-        // Pitch -90° about X makes the menu face up (+Y) with its top edge pointing forward, so text reads
-        // upright when looking down at the forearm. A roll about Z then tilts the face towards the body.
-        var pitch = Matrix3.RotationX(-MathF.PI / 2f);
-        var roll = Matrix3.RotationZ(-side * InwardTiltDegrees * MathF.PI / 180f);
-        var rotation = roll * pitch;
-        return rotation.ToTransform(new Vector3(side * InwardOffset, UpOffset, BackOffset));
+        // Columns are the menu axes expressed in controller space:
+        // X (reading direction), Y (top edge) and Z (the side the menu faces).
+        var menuX = hand == SteamVrHand.Left ? new Vector3(0, 0, -1) : new Vector3(0, 0, 1);
+        var menuY = new Vector3(0, -1, 0);
+        var menuZ = new Vector3(outer, 0, 0);
+        return
+        [
+            menuX.X, menuY.X, menuZ.X, outer * OuterOffset,
+            menuX.Y, menuY.Y, menuZ.Y, -DownOffset,
+            menuX.Z, menuY.Z, menuZ.Z, BackOffset
+        ];
     }
 
     public static Vector3 TransformPoint(float[] m, Vector3 p) => new(
@@ -54,43 +62,6 @@ internal static class WristMenuGeometry
         var normal = Vector3.Normalize(TransformDirection(controllerToWorld, localNormal));
         return (position, normal);
     }
-
-    /// <summary>Minimal 3x3 rotation used to build the local transform.</summary>
-    internal readonly record struct Matrix3(
-        float M00, float M01, float M02,
-        float M10, float M11, float M12,
-        float M20, float M21, float M22)
-    {
-        public static Matrix3 RotationX(float radians)
-        {
-            var (sin, cos) = MathF.SinCos(radians);
-            return new Matrix3(1, 0, 0, 0, cos, -sin, 0, sin, cos);
-        }
-
-        public static Matrix3 RotationZ(float radians)
-        {
-            var (sin, cos) = MathF.SinCos(radians);
-            return new Matrix3(cos, -sin, 0, sin, cos, 0, 0, 0, 1);
-        }
-
-        public static Matrix3 operator *(Matrix3 a, Matrix3 b) => new(
-            a.M00 * b.M00 + a.M01 * b.M10 + a.M02 * b.M20,
-            a.M00 * b.M01 + a.M01 * b.M11 + a.M02 * b.M21,
-            a.M00 * b.M02 + a.M01 * b.M12 + a.M02 * b.M22,
-            a.M10 * b.M00 + a.M11 * b.M10 + a.M12 * b.M20,
-            a.M10 * b.M01 + a.M11 * b.M11 + a.M12 * b.M21,
-            a.M10 * b.M02 + a.M11 * b.M12 + a.M12 * b.M22,
-            a.M20 * b.M00 + a.M21 * b.M10 + a.M22 * b.M20,
-            a.M20 * b.M01 + a.M21 * b.M11 + a.M22 * b.M21,
-            a.M20 * b.M02 + a.M21 * b.M12 + a.M22 * b.M22);
-
-        public float[] ToTransform(Vector3 translation) =>
-        [
-            M00, M01, M02, translation.X,
-            M10, M11, M12, translation.Y,
-            M20, M21, M22, translation.Z
-        ];
-    }
 }
 
 /// <summary>
@@ -100,13 +71,16 @@ internal static class WristMenuGeometry
 /// </summary>
 internal sealed class WristMenuVisibility
 {
-    private static readonly float ShowFacing = MathF.Cos(35f * MathF.PI / 180f);
-    private static readonly float HideFacing = MathF.Cos(55f * MathF.PI / 180f);
-    private static readonly float ShowGaze = MathF.Cos(30f * MathF.PI / 180f);
-    private static readonly float HideGaze = MathF.Cos(45f * MathF.PI / 180f);
+    private static readonly float ShowFacing = MathF.Cos(55f * MathF.PI / 180f);
+    private static readonly float HideFacing = MathF.Cos(70f * MathF.PI / 180f);
+    private static readonly float ShowGaze = MathF.Cos(40f * MathF.PI / 180f);
+    private static readonly float HideGaze = MathF.Cos(55f * MathF.PI / 180f);
     private const float MaxDistanceMeters = 0.75f;
 
     public bool IsVisible { get; private set; }
+
+    /// <summary>Last measured values, for tuning logs: how directly the menu faces the eyes and is looked at.</summary>
+    public (float FacingDegrees, float GazeDegrees, float DistanceMeters) LastMeasurement { get; private set; }
 
     /// <param name="menuPosition">Menu center in world space.</param>
     /// <param name="menuNormal">Direction the menu faces, normalized.</param>
@@ -127,6 +101,7 @@ internal sealed class WristMenuVisibility
         var directionToHead = toHead / distance;
         var facing = Vector3.Dot(menuNormal, directionToHead);
         var gaze = Vector3.Dot(headForward, -directionToHead);
+        LastMeasurement = (Degrees(facing), Degrees(gaze), distance);
         var looking = distance <= MaxDistanceMeters
                       && facing >= (IsVisible ? HideFacing : ShowFacing)
                       && gaze >= (IsVisible ? HideGaze : ShowGaze);
@@ -136,4 +111,6 @@ internal sealed class WristMenuVisibility
     }
 
     public void Reset() => IsVisible = false;
+
+    private static float Degrees(float cosine) => MathF.Acos(Math.Clamp(cosine, -1f, 1f)) * 180f / MathF.PI;
 }
