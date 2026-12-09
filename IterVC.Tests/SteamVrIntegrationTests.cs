@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Text.Json;
 using IterVC.Core.SteamVr;
 using IterVC.Desktop.Services;
@@ -150,11 +151,11 @@ public sealed class SteamVrIntegrationTests
     {
         var service = new SteamVrService(new SteamVrHostPaths("IterVC.exe", Path.GetTempPath(), null),
             NullLogger<SteamVrService>.Instance, () => null);
-        service.SubmitPanelFrame(new byte[16], 2, 2);
+        service.SubmitPanelFrame(SteamVrPanel.Wrist, new byte[16], 2, 2);
         service.PulseHaptics();
         service.Dispose();
 
-        service.SubmitPanelFrame(new byte[16], 2, 2);
+        service.SubmitPanelFrame(SteamVrPanel.Wrist, new byte[16], 2, 2);
         service.PulseHaptics();
         service.Dispose();
         Assert.ThrowsException<ObjectDisposedException>(() => service.Configure(SteamVrServiceConfiguration.Off));
@@ -177,6 +178,85 @@ public sealed class SteamVrIntegrationTests
         Assert.IsFalse(windowsStartup.ShouldShowWindowAfterStartup(hiddenStartupPreference: true));
         Assert.IsTrue(windowsStartup.ShouldShowWindowAfterStartup(hiddenStartupPreference: false));
         Assert.IsFalse(windowsStartup.ShouldActivatePrimaryInstance);
+    }
+
+    [TestMethod]
+    public void PointerMapping_KeepsThePanelTheEventCameFrom()
+    {
+        var pointer = SteamVrPointerMapping.Create(SteamVrPointerKind.Up, 320, 200, 640, 400, panel: SteamVrPanel.Wrist);
+        Assert.AreEqual(SteamVrPanel.Wrist, pointer.Panel);
+        Assert.AreEqual((320d, 200d), (pointer.X, pointer.Y));
+    }
+
+    [DataTestMethod]
+    [DataRow(SteamVrHand.Left, 1f)]
+    [DataRow(SteamVrHand.Right, -1f)]
+    public void WristMenu_FacesUpAndTiltsTowardsTheBody(SteamVrHand hand, float bodySide)
+    {
+        var local = WristMenuGeometry.LocalTransform(hand);
+        var identity = new float[] { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0 };
+
+        var (position, normal) = WristMenuGeometry.MenuPose(identity, local);
+
+        Assert.IsTrue(normal.Y > 0.8f, "The menu lies on top of the forearm, facing up.");
+        Assert.IsTrue(normal.X * bodySide > 0.3f, "The menu tilts towards the body.");
+        Assert.IsTrue(position.Z > 0.05f, "The menu sits behind the controller, on the forearm.");
+        Assert.IsTrue(position.X * bodySide > 0f, "The menu shifts towards the body.");
+        Assert.AreEqual(1f, normal.Length(), 1e-4f);
+
+        // The top edge of the menu points away from the user, so text reads upright when looking down.
+        var top = WristMenuGeometry.TransformDirection(local, Vector3.UnitY);
+        Assert.IsTrue(top.Z < -0.8f);
+    }
+
+    [TestMethod]
+    public void WristMenu_FollowsTheControllerPose()
+    {
+        var local = WristMenuGeometry.LocalTransform(SteamVrHand.Left);
+        // Controller one meter up, turned 180 degrees around Y.
+        var controller = new float[] { -1, 0, 0, 0, 0, 1, 0, 1, 0, 0, -1, 0 };
+
+        var (position, normal) = WristMenuGeometry.MenuPose(controller, local);
+        var (_, localNormal) = WristMenuGeometry.MenuPose(new float[] { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0 }, local);
+
+        Assert.IsTrue(position.Y > 1f);
+        Assert.IsTrue(position.Z < 0f, "Behind a turned controller is world -Z.");
+        Assert.AreEqual(-localNormal.X, normal.X, 1e-4f);
+    }
+
+    [TestMethod]
+    public void WristVisibility_ShowsWhenLookingAtTheWristAndHidesWithHysteresis()
+    {
+        var visibility = new WristMenuVisibility();
+        var head = new Vector3(0, 1.6f, 0);
+        var menu = new Vector3(0, 1.2f, -0.3f);
+        var toHead = Vector3.Normalize(head - menu);
+
+        Assert.IsTrue(visibility.Update(menu, toHead, head, -toHead, pointerActive: false), "Facing the eyes and looked at.");
+
+        // 45° away: outside the show cone but inside the hide cone, so it stays visible.
+        var tilted = Vector3.Normalize(Vector3.Transform(toHead, Quaternion.CreateFromAxisAngle(Vector3.UnitX, 0.785f)));
+        Assert.IsTrue(visibility.Update(menu, tilted, head, -toHead, false));
+
+        visibility.Reset();
+        Assert.IsFalse(visibility.Update(menu, tilted, head, -toHead, false), "45° is not enough to appear.");
+
+        Assert.IsFalse(visibility.Update(menu, -toHead, head, -toHead, false), "Facing away.");
+        Assert.IsFalse(visibility.Update(menu, toHead, head, Vector3.UnitZ, false), "Not looked at.");
+        Assert.IsFalse(visibility.Update(new Vector3(0, 0.5f, -1f), toHead, head, -toHead, false), "Out of reach.");
+    }
+
+    [TestMethod]
+    public void WristVisibility_StaysVisibleWhileThePointerIsOnIt()
+    {
+        var visibility = new WristMenuVisibility();
+        var head = new Vector3(0, 1.6f, 0);
+        var menu = new Vector3(0, 1.2f, -0.3f);
+        var toHead = Vector3.Normalize(head - menu);
+        visibility.Update(menu, toHead, head, -toHead, false);
+
+        Assert.IsTrue(visibility.Update(menu, -toHead, head, -toHead, pointerActive: true));
+        Assert.IsFalse(visibility.Update(menu, -toHead, head, -toHead, pointerActive: false));
     }
 
     private static async Task WaitForAsync(Func<bool> condition)

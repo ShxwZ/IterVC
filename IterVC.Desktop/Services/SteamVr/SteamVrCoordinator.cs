@@ -3,6 +3,7 @@ using Avalonia.Threading;
 using IterVC.Core.Interfaces;
 using IterVC.Core.SteamVr;
 using IterVC.Desktop.ViewModels;
+using IterVC.Desktop.Views.Vr;
 using Microsoft.Extensions.Logging;
 
 namespace IterVC.Desktop.Services.SteamVr;
@@ -24,7 +25,10 @@ internal sealed class SteamVrCoordinator : IDisposable
     private readonly AudioRoutingSteamVrDeviceHost _deviceHost;
     private readonly SteamVrProfileAutomation _automation;
     private VrPanelViewModel? _panelViewModel;
-    private VrPanelHost? _panel;
+    private VrPanelHost? _dashboardPanel;
+    private VrPanelHost? _wristPanel;
+    private bool _dashboardVisible;
+    private bool _wristVisible;
     private bool _sessionActive;
     private bool _startupRecoveryDone;
     private bool _started;
@@ -83,7 +87,7 @@ internal sealed class SteamVrCoordinator : IDisposable
         _service.PointerInput -= OnPointerInput;
         _service.ActionTriggered -= OnActionTriggered;
         _service.ManifestRegistrationChanged -= OnManifestRegistrationChanged;
-        DisposePanel();
+        DisposePanels();
         _deviceHost.Dispose();
     }
 
@@ -99,12 +103,17 @@ internal sealed class SteamVrCoordinator : IDisposable
             KeepManifestRegistered = enabled,
             AutoLaunch = enabled && _settingsViewModel.StartWithSteamVr,
             DashboardPanel = enabled && _settingsViewModel.ShowDashboardPanel,
+            WristMenu = enabled && _settingsViewModel.WristMenuEnabled,
+            WristMenuHand = _settingsViewModel.WristMenuHand,
             ControllerActions = enabled && _settingsViewModel.ControllerActionsEnabled,
-            PanelWidth = VrPanelHost.PanelWidth,
-            PanelHeight = VrPanelHost.PanelHeight
+            PanelWidth = VrPanelHost.DashboardWidth,
+            PanelHeight = VrPanelHost.DashboardHeight,
+            WristPanelWidth = VrPanelHost.WristWidth,
+            WristPanelHeight = VrPanelHost.WristHeight
         });
 
-        if (!enabled || !_settingsViewModel.ShowDashboardPanel) DisposePanel();
+        if (!enabled || !_settingsViewModel.ShowDashboardPanel) DisposePanel(SteamVrPanel.Dashboard);
+        if (!enabled || !_settingsViewModel.WristMenuEnabled) DisposePanel(SteamVrPanel.Wrist);
     }
 
     private void OnConfigurationChanged(object? sender, EventArgs args)
@@ -140,20 +149,30 @@ internal sealed class SteamVrCoordinator : IDisposable
     {
         _sessionActive = false;
         _logger.LogInformation("SteamVR session ended");
-        _panel?.SetVisible(false);
+        _dashboardPanel?.SetVisible(false);
+        _wristPanel?.SetVisible(false);
+        _dashboardVisible = _wristVisible = false;
         _main.Audio.Meters.SetVrViewVisible(false);
         _ = RunSafelyAsync(_automation.OnSessionEndedAsync, "restore the devices after SteamVR");
     }
 
-    private void OnPanelVisibilityChanged(object? sender, bool visible) => Post(() =>
+    private void OnPanelVisibilityChanged(object? sender, SteamVrPanelVisibility visibility) => Post(() =>
     {
-        if (visible && !_settingsViewModel.ShowDashboardPanel) return;
-        if (visible) EnsurePanel();
-        _panel?.SetVisible(visible);
-        _main.Audio.Meters.SetVrViewVisible(visible && _panel is not null);
+        var allowed = visibility.Panel == SteamVrPanel.Wrist
+            ? _settingsViewModel.WristMenuEnabled
+            : _settingsViewModel.ShowDashboardPanel;
+        var visible = visibility.IsVisible && allowed;
+        var panel = visible ? EnsurePanel(visibility.Panel) : PanelFor(visibility.Panel);
+        panel?.SetVisible(visible);
+
+        if (visibility.Panel == SteamVrPanel.Wrist) _wristVisible = visible && panel is not null;
+        else _dashboardVisible = visible && panel is not null;
+        // The wrist menu has no meters; only the dashboard panel needs them refreshed.
+        _main.Audio.Meters.SetVrViewVisible(_dashboardVisible);
     });
 
-    private void OnPointerInput(object? sender, SteamVrPointerEvent pointer) => Post(() => _panel?.HandlePointer(pointer));
+    private void OnPointerInput(object? sender, SteamVrPointerEvent pointer) =>
+        Post(() => PanelFor(pointer.Panel)?.HandlePointer(pointer));
 
     private void OnActionTriggered(object? sender, SteamVrAction action) => Post(() =>
     {
@@ -196,29 +215,63 @@ internal sealed class SteamVrCoordinator : IDisposable
         if (outcome == SteamVrAutomationOutcome.ProfileMissing) _settingsViewModel.ClearMissingProfile();
     }
 
-    private void EnsurePanel()
+    private VrPanelHost? PanelFor(SteamVrPanel panel) => panel == SteamVrPanel.Wrist ? _wristPanel : _dashboardPanel;
+
+    private VrPanelHost? EnsurePanel(SteamVrPanel panel)
     {
-        if (_panel is not null || _disposed) return;
+        if (_disposed) return null;
+        if (PanelFor(panel) is { } existing) return existing;
         try
         {
-            _panelViewModel = new VrPanelViewModel(_main, _settingsViewModel.Texts, _runAction);
-            _panel = new VrPanelHost(_panelViewModel, (frame, width, height) =>
-                _service.SubmitPanelFrame(frame, width, height));
+            _panelViewModel ??= new VrPanelViewModel(_main, _settingsViewModel.Texts, _runAction);
+            if (panel == SteamVrPanel.Wrist)
+            {
+                _wristPanel = new VrPanelHost(new WristMenuView { DataContext = _panelViewModel },
+                    VrPanelHost.WristWidth, VrPanelHost.WristHeight,
+                    (frame, width, height) => _service.SubmitPanelFrame(SteamVrPanel.Wrist, frame, width, height));
+                return _wristPanel;
+            }
+
+            _dashboardPanel = new VrPanelHost(new VrPanelView { DataContext = _panelViewModel },
+                VrPanelHost.DashboardWidth, VrPanelHost.DashboardHeight,
+                (frame, width, height) => _service.SubmitPanelFrame(SteamVrPanel.Dashboard, frame, width, height));
+            return _dashboardPanel;
         }
         catch (Exception exception)
         {
-            _logger.LogError(exception, "Could not create the SteamVR dashboard panel");
-            DisposePanel();
+            _logger.LogError(exception, "Could not create the SteamVR {Panel} panel", panel);
+            DisposePanel(panel);
+            return null;
         }
     }
 
-    private void DisposePanel()
+    private void DisposePanel(SteamVrPanel panel)
     {
-        _main.Audio.Meters.SetVrViewVisible(false);
-        _panel?.Dispose();
-        _panel = null;
-        _panelViewModel?.Dispose();
-        _panelViewModel = null;
+        if (panel == SteamVrPanel.Wrist)
+        {
+            _wristPanel?.Dispose();
+            _wristPanel = null;
+            _wristVisible = false;
+        }
+        else
+        {
+            _dashboardPanel?.Dispose();
+            _dashboardPanel = null;
+            _dashboardVisible = false;
+            _main.Audio.Meters.SetVrViewVisible(false);
+        }
+
+        if (_dashboardPanel is null && _wristPanel is null)
+        {
+            _panelViewModel?.Dispose();
+            _panelViewModel = null;
+        }
+    }
+
+    private void DisposePanels()
+    {
+        DisposePanel(SteamVrPanel.Dashboard);
+        DisposePanel(SteamVrPanel.Wrist);
     }
 
     private void WriteThumbnail()

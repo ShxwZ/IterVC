@@ -69,6 +69,7 @@ public sealed partial class VrPanelViewModel : ViewModelBase, IDisposable
     public string ApplicationsState => AreApplicationsMuted ? Texts.Muted : Texts.Audible;
     public string OscState => IsOscEnabled ? Texts.On : Texts.Off;
     public string? ProfileStatus => Audio.Profiles.StatusMessage;
+    public string ActiveProfileName => Audio.Profiles.SelectedProfile?.Name ?? Texts.NoActiveProfile;
 
     [RelayCommand]
     private Task ToggleRoutingAsync() => _runAction(HotkeyAction.ToggleRouting);
@@ -81,6 +82,16 @@ public sealed partial class VrPanelViewModel : ViewModelBase, IDisposable
 
     [RelayCommand]
     private void ToggleOsc() => Osc.IsEnabled = !Osc.IsEnabled;
+
+    /// <summary>Applies the profile after the active one (wrapping around), for the compact wrist menu.</summary>
+    [RelayCommand]
+    private void NextProfile()
+    {
+        var profiles = Audio.Profiles.Profiles;
+        if (profiles.Count == 0) return;
+        var index = Audio.Profiles.SelectedProfile is { } current ? profiles.IndexOf(current) : -1;
+        ApplyProfile(profiles[(index + 1) % profiles.Count]);
+    }
 
     public void Dispose()
     {
@@ -108,6 +119,7 @@ public sealed partial class VrPanelViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(MicrophoneState));
         OnPropertyChanged(nameof(ApplicationsState));
         OnPropertyChanged(nameof(OscState));
+        OnPropertyChanged(nameof(ActiveProfileName));
     }
 
     private void OnProfilesStateChanged(object? sender, PropertyChangedEventArgs args)
@@ -116,6 +128,7 @@ public sealed partial class VrPanelViewModel : ViewModelBase, IDisposable
         {
             var active = Audio.Profiles.SelectedProfile;
             foreach (var item in Profiles) item.IsActive = ReferenceEquals(item.Profile, active);
+            OnPropertyChanged(nameof(ActiveProfileName));
         }
         else if (args.PropertyName == nameof(DeviceProfilesViewModel.StatusMessage))
         {
@@ -135,5 +148,6 @@ public sealed partial class VrPanelViewModel : ViewModelBase, IDisposable
         foreach (var profile in Audio.Profiles.Profiles)
             Profiles.Add(new VrProfileItem(profile, ReferenceEquals(profile, active), ApplyProfile));
         OnPropertyChanged(nameof(HasProfiles));
+        OnPropertyChanged(nameof(ActiveProfileName));
     }
 }

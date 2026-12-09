@@ -24,7 +24,27 @@ public enum SteamVrAction
     ToggleApplicationsMute
 }
 
-/// <summary>Kind of pointer input produced by a SteamVR laser pointer on the IterVC dashboard panel.</summary>
+/// <summary>The two in-headset surfaces IterVC can show.</summary>
+public enum SteamVrPanel
+{
+    /// <summary>The IterVC tab of the SteamVR dashboard.</summary>
+    Dashboard,
+
+    /// <summary>The small menu attached to a controller, shown when the user looks at that wrist.</summary>
+    Wrist
+}
+
+/// <summary>Controller hand that carries the wrist menu.</summary>
+public enum SteamVrHand
+{
+    Left,
+    Right
+}
+
+/// <summary>Whether one of the in-headset panels became visible or hidden.</summary>
+public readonly record struct SteamVrPanelVisibility(SteamVrPanel Panel, bool IsVisible);
+
+/// <summary>Kind of pointer input produced by a SteamVR laser pointer on an IterVC panel.</summary>
 public enum SteamVrPointerKind
 {
     Move,
@@ -35,11 +55,12 @@ public enum SteamVrPointerKind
 }
 
 /// <summary>
-/// Pointer input on the dashboard panel, already converted to panel pixels with the origin at the
-/// top-left corner. <see cref="ScrollDelta"/> is only meaningful for <see cref="SteamVrPointerKind.Scroll"/>;
-/// positive values scroll up.
+/// Pointer input on a panel, already converted to panel pixels with the origin at the top-left corner.
+/// <see cref="ScrollDelta"/> is only meaningful for <see cref="SteamVrPointerKind.Scroll"/>; positive values
+/// scroll up.
 /// </summary>
-public readonly record struct SteamVrPointerEvent(SteamVrPointerKind Kind, double X, double Y, double ScrollDelta = 0);
+public readonly record struct SteamVrPointerEvent(SteamVrPointerKind Kind, double X, double Y, double ScrollDelta = 0,
+    SteamVrPanel Panel = SteamVrPanel.Dashboard);
 
 /// <summary>
 /// What the SteamVR integration should do. Applied as a whole by <see cref="Interfaces.ISteamVrService.Configure"/>.
@@ -63,6 +84,18 @@ public sealed record SteamVrServiceConfiguration
 
     /// <summary>Show the IterVC panel as a tab of the SteamVR dashboard.</summary>
     public bool DashboardPanel { get; init; }
+
+    /// <summary>Show the small IterVC menu on a wrist when the user looks at it.</summary>
+    public bool WristMenu { get; init; }
+
+    /// <summary>Controller hand that carries the wrist menu.</summary>
+    public SteamVrHand WristMenuHand { get; init; } = SteamVrHand.Left;
+
+    /// <summary>Wrist menu width in pixels; the frames submitted for it must use this size.</summary>
+    public int WristPanelWidth { get; init; } = 640;
+
+    /// <summary>Wrist menu height in pixels; the frames submitted for it must use this size.</summary>
+    public int WristPanelHeight { get; init; } = 400;
 
     /// <summary>Read the IterVC controller actions through SteamVR Input.</summary>
     public bool ControllerActions { get; init; }

@@ -1,6 +1,7 @@
 using IterVC.Core.Interfaces;
 using IterVC.Core.Models;
 using IterVC.Core.Settings;
+using IterVC.Core.SteamVr;
 using IterVC.Desktop.Services;
 using IterVC.Desktop.ViewModels;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -41,13 +42,17 @@ public sealed class SteamVrViewModelTests
         viewModel.IsEnabled = true;
         viewModel.StartWithSteamVr = true;
         viewModel.RestoreAfterSession = false;
+        viewModel.IsWristMenuOnRightHand = true;
         viewModel.SelectedProfileOption = viewModel.ProfileOptions.Single(option => option.ProfileId == "vr");
 
         Assert.IsTrue(settings.Current.SteamVrIntegrationEnabled);
         Assert.IsTrue(settings.Current.StartWithSteamVr);
         Assert.IsFalse(settings.Current.RestoreDevicesAfterSteamVr);
         Assert.AreEqual("vr", settings.Current.SteamVrProfileId);
-        Assert.AreEqual(2, announcements, "Only the integration switches reconfigure the service.");
+        Assert.AreEqual(SteamVrHand.Right, settings.Current.SteamVrWristMenuHand);
+        Assert.AreEqual(SteamVrHand.Right, viewModel.WristMenuHand);
+        Assert.IsTrue(viewModel.WristMenuEnabled, "The wrist menu is on by default.");
+        Assert.AreEqual(3, announcements, "Only the switches that change what SteamVR shows reconfigure the service.");
     }
 
     [TestMethod]
@@ -120,6 +125,10 @@ public sealed class SteamVrViewModelTests
         Assert.IsTrue(panel.Profiles.Single(item => item.Profile.Id == "vr").IsActive);
         Assert.IsFalse(panel.Profiles.Single(item => item.Profile.Id == "desk").IsActive);
         Assert.AreEqual("headset", audio.SelectedOutputDevice?.Id);
+
+        panel.NextProfileCommand.Execute(null);
+        Assert.AreEqual("desk", audio.Profiles.SelectedProfile?.Id, "Cycling wraps around to the first profile.");
+        Assert.AreEqual("Desk", panel.ActiveProfileName);
 
         var wasEnabled = panel.IsOscEnabled;
         panel.ToggleOscCommand.Execute(null);

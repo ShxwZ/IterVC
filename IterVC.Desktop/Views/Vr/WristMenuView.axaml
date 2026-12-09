@@ -1,0 +1,116 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:IterVC.Desktop.ViewModels"
+             x:Class="IterVC.Desktop.Views.Vr.WristMenuView"
+             x:DataType="vm:VrPanelViewModel"
+             Width="640" Height="400"
+             FontFamily="Segoe UI, Arial"
+             Background="Transparent">
+	<!--
+		Small menu attached to a controller, about 15 cm wide in VR. Four large buttons for the actions used
+		mid-game; everything else stays in the dashboard panel and the desktop window. Same interaction rules
+		as VrPanelView: no popups, no text input, hover and pressed states applied by the host.
+	-->
+	<UserControl.Styles>
+		<Style Selector="TextBlock">
+			<Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+		</Style>
+		<Style Selector="Button.vr">
+			<Setter Property="Background" Value="{DynamicResource SurfaceRaisedBrush}" />
+			<Setter Property="BorderBrush" Value="{DynamicResource BorderDefaultBrush}" />
+			<Setter Property="BorderThickness" Value="3" />
+			<Setter Property="CornerRadius" Value="20" />
+			<Setter Property="Padding" Value="20,10" />
+			<Setter Property="HorizontalAlignment" Value="Stretch" />
+			<Setter Property="VerticalAlignment" Value="Stretch" />
+			<Setter Property="HorizontalContentAlignment" Value="Left" />
+			<Setter Property="VerticalContentAlignment" Value="Center" />
+			<Setter Property="Template">
+				<ControlTemplate>
+					<Border Background="{TemplateBinding Background}"
+					        BorderBrush="{TemplateBinding BorderBrush}"
+					        BorderThickness="{TemplateBinding BorderThickness}"
+					        CornerRadius="{TemplateBinding CornerRadius}"
+					        Padding="{TemplateBinding Padding}">
+						<ContentPresenter Content="{TemplateBinding Content}"
+						                  ContentTemplate="{TemplateBinding ContentTemplate}"
+						                  HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+						                  VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+					</Border>
+				</ControlTemplate>
+			</Setter>
+		</Style>
+		<Style Selector="Button.vr.active">
+			<Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+			<Setter Property="BorderBrush" Value="{DynamicResource AccentHoverBrush}" />
+		</Style>
+		<Style Selector="Button.vr.warning">
+			<Setter Property="Background" Value="{DynamicResource DangerSurfaceBrush}" />
+			<Setter Property="BorderBrush" Value="{DynamicResource DangerBorderBrush}" />
+		</Style>
+		<Style Selector="Button.vr.vr-hover">
+			<Setter Property="BorderBrush" Value="{DynamicResource TextStrongBrush}" />
+		</Style>
+		<Style Selector="Button.vr.vr-pressed">
+			<Setter Property="Opacity" Value="0.7" />
+		</Style>
+		<Style Selector="Button.vr TextBlock.title">
+			<Setter Property="FontSize" Value="30" />
+			<Setter Property="FontWeight" Value="SemiBold" />
+			<Setter Property="Foreground" Value="{DynamicResource TextStrongBrush}" />
+			<Setter Property="TextTrimming" Value="CharacterEllipsis" />
+		</Style>
+		<Style Selector="Button.vr TextBlock.state">
+			<Setter Property="FontSize" Value="22" />
+			<Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+			<Setter Property="TextTrimming" Value="CharacterEllipsis" />
+		</Style>
+		<Style Selector="Button.vr.active TextBlock.state">
+			<Setter Property="Foreground" Value="{DynamicResource TextStrongBrush}" />
+		</Style>
+	</UserControl.Styles>
+
+	<Border CornerRadius="32" Padding="18" Background="{DynamicResource AppBackgroundBrush}"
+	        BorderBrush="{DynamicResource BorderStrongBrush}" BorderThickness="3">
+		<Grid RowDefinitions="Auto,*">
+			<StackPanel Orientation="Horizontal" Spacing="12" Margin="6,0,6,14">
+				<Ellipse Width="16" Height="16" VerticalAlignment="Center"
+				         Fill="{DynamicResource TextMutedBrush}" IsVisible="{Binding !IsRouting}" />
+				<Ellipse Width="16" Height="16" VerticalAlignment="Center"
+				         Fill="{DynamicResource SuccessBrush}" IsVisible="{Binding IsRouting}" />
+				<TextBlock Text="{Binding RoutingHeader}" FontSize="26" FontWeight="Bold" />
+			</StackPanel>
+
+			<UniformGrid Grid.Row="1" Rows="2" Columns="2">
+				<Button Classes="vr" Classes.active="{Binding IsMicrophoneEnabled}" Margin="0,0,7,7"
+				        Command="{Binding ToggleMicrophoneCommand}">
+					<StackPanel Spacing="4">
+						<TextBlock Classes="title" Text="{Binding Texts.PanelMicrophone}" />
+						<TextBlock Classes="state" Text="{Binding MicrophoneState}" />
+					</StackPanel>
+				</Button>
+				<Button Classes="vr" Classes.active="{Binding IsRouting}" Margin="7,0,0,7"
+				        Command="{Binding ToggleRoutingCommand}">
+					<StackPanel Spacing="4">
+						<TextBlock Classes="title" Text="{Binding Texts.PanelRouting}" />
+						<TextBlock Classes="state" Text="{Binding RoutingState}" />
+					</StackPanel>
+				</Button>
+				<Button Classes="vr" Classes.warning="{Binding AreApplicationsMuted}" Margin="0,7,7,0"
+				        Command="{Binding ToggleApplicationsMuteCommand}">
+					<StackPanel Spacing="4">
+						<TextBlock Classes="title" Text="{Binding Texts.PanelApplications}" />
+						<TextBlock Classes="state" Text="{Binding ApplicationsState}" />
+					</StackPanel>
+				</Button>
+				<Button Classes="vr" Margin="7,7,0,0" IsEnabled="{Binding HasProfiles}"
+				        Command="{Binding NextProfileCommand}">
+					<StackPanel Spacing="4">
+						<TextBlock Classes="title" Text="{Binding Texts.WristNextProfile}" />
+						<TextBlock Classes="state" Text="{Binding ActiveProfileName}" />
+					</StackPanel>
+				</Button>
+			</UniformGrid>
+		</Grid>
+	</Border>
+</UserControl>

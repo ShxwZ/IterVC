@@ -582,6 +582,14 @@
 							<Separator Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,4" />
 							<TextBlock Text="{Binding Settings.SteamVr.Texts.PanelTitle}" FontWeight="Bold" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" />
 							<StackPanel Spacing="3">
+								<CheckBox Content="{Binding Settings.SteamVr.Texts.WristMenu}" IsChecked="{Binding Settings.SteamVr.WristMenuEnabled}" />
+								<TextBlock Text="{Binding Settings.SteamVr.Texts.WristMenuHelp}" TextWrapping="Wrap" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" Margin="28,0,0,0" />
+								<StackPanel Orientation="Horizontal" Spacing="16" Margin="28,2,0,0" IsEnabled="{Binding Settings.SteamVr.WristMenuEnabled}">
+									<RadioButton GroupName="SteamVrWristHand" Content="{Binding Settings.SteamVr.Texts.WristLeft}" IsChecked="{Binding Settings.SteamVr.IsWristMenuOnLeftHand}" />
+									<RadioButton GroupName="SteamVrWristHand" Content="{Binding Settings.SteamVr.Texts.WristRight}" IsChecked="{Binding Settings.SteamVr.IsWristMenuOnRightHand}" />
+								</StackPanel>
+							</StackPanel>
+							<StackPanel Spacing="3">
 								<CheckBox Content="{Binding Settings.SteamVr.Texts.ShowPanel}" IsChecked="{Binding Settings.SteamVr.ShowDashboardPanel}" />
 								<TextBlock Text="{Binding Settings.SteamVr.Texts.ShowPanelHelp}" TextWrapping="Wrap" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" Margin="28,0,0,0" />
 							</StackPanel>

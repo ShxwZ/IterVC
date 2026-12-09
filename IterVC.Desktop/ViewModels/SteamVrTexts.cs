@@ -36,10 +36,16 @@ public sealed class SteamVrTexts : ObservableObject
         "Se registra como app de inicio de SteamVR (Ajustes de SteamVR › Inicio/Apagado). La ventana no se abre en el escritorio.",
         "Registers IterVC as a SteamVR startup app (SteamVR Settings › Startup/Shutdown). The window stays hidden on the desktop.");
     public string PanelTitle => Pick("PANEL EN VR", "IN-VR PANEL");
-    public string ShowPanel => Pick("Mostrar el panel de IterVC en el menú de SteamVR", "Show the IterVC panel in the SteamVR dashboard");
+    public string ShowPanel => Pick("Pestaña de IterVC en el menú de SteamVR", "IterVC tab in the SteamVR dashboard");
     public string ShowPanelHelp => Pick(
         "Controla el ruteo, el micrófono, las apps y los perfiles sin quitarte el visor. Solo se dibuja mientras lo miras.",
         "Control routing, microphone, apps and profiles without taking the headset off. It only renders while you look at it.");
+    public string WristMenu => Pick("Menú en la muñeca", "Wrist menu");
+    public string WristMenuHelp => Pick(
+        "Aparece al mirarte la muñeca: micrófono, ruteo, apps y cambio de perfil. Púlsalo con el láser de la otra mano.",
+        "Shows up when you look at your wrist: microphone, routing, apps and profile switching. Click it with the other hand's laser.");
+    public string WristLeft => Pick("Mano izquierda", "Left hand");
+    public string WristRight => Pick("Mano derecha", "Right hand");
     public string ControllersTitle => Pick("MANDOS", "CONTROLLERS");
     public string ControllerActions => Pick("Acciones para los mandos", "Controller actions");
     public string ControllerActionsHelp => Pick(
@@ -107,6 +113,8 @@ public sealed class SteamVrTexts : ObservableObject
     public string PanelMeterApps => Pick("Apps", "Apps");
     public string PanelMeterMicrophone => Pick("Mic", "Mic");
     public string PanelMeterOutput => Pick("Salida", "Output");
+    public string WristNextProfile => Pick("Perfil", "Profile");
+    public string NoActiveProfile => Pick("Sin perfil", "No profile");
     public string PanelIncluded => Pick("En la mezcla", "In the mix");
     public string PanelExcluded => Pick("Fuera", "Excluded");
 }

@@ -18,10 +18,10 @@ public interface ISteamVrService : IDisposable
     /// <summary>Raised when <see cref="State"/> changes.</summary>
     event EventHandler<SteamVrConnectionState>? StateChanged;
 
-    /// <summary>Raised when the dashboard panel becomes visible (true) or hidden (false) in the headset.</summary>
-    event EventHandler<bool>? PanelVisibilityChanged;
+    /// <summary>Raised when a panel becomes visible or hidden in the headset.</summary>
+    event EventHandler<SteamVrPanelVisibility>? PanelVisibilityChanged;
 
-    /// <summary>Raised for laser-pointer input on the dashboard panel.</summary>
+    /// <summary>Raised for laser-pointer input on a panel; <see cref="SteamVrPointerEvent.Panel"/> says which.</summary>
     event EventHandler<SteamVrPointerEvent>? PointerInput;
 
     /// <summary>Raised when the user presses a bound IterVC controller action.</summary>
@@ -37,10 +37,10 @@ public interface ISteamVrService : IDisposable
     void Configure(SteamVrServiceConfiguration configuration);
 
     /// <summary>
-    /// Queues one frame of the dashboard panel, as tightly packed 32-bit BGRA pixels of the configured size.
+    /// Queues one frame of a panel, as tightly packed 32-bit BGRA pixels of that panel's configured size.
     /// The buffer is copied; the caller may reuse it.
     /// </summary>
-    void SubmitPanelFrame(ReadOnlySpan<byte> bgraPixels, int width, int height);
+    void SubmitPanelFrame(SteamVrPanel panel, ReadOnlySpan<byte> bgraPixels, int width, int height);
 
     /// <summary>Plays a short confirmation vibration on the controllers, when controller actions are active.</summary>
     void PulseHaptics();

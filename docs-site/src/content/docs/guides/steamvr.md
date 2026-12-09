@@ -28,9 +28,15 @@ With **Restore the previous devices when SteamVR closes**, IterVC switches back 
 
 Choose **Do not change devices** to keep this automation off.
 
+## Wrist menu
+
+**Wrist menu** (on by default) attaches a small IterVC menu to one controller, like a watch. It appears when you turn your forearm towards your face and look at it, and hides when you look away. Click it with the laser of your other hand; it stays up while the laser is on it.
+
+It has four buttons: microphone, routing, applications mute and **Profile**, which switches to the next device profile. Choose the hand that carries it with **Left hand** / **Right hand**.
+
 ## Panel in the SteamVR dashboard
 
-**Show the IterVC panel in the SteamVR dashboard** adds an IterVC tab to the SteamVR dashboard. Point at it with your controller to:
+**IterVC tab in the SteamVR dashboard** adds an IterVC tab to the SteamVR dashboard. Point at it with your controller to:
 
 - turn routing, the microphone, the application mute and the OSC chatbox on or off;
 - apply a device profile;
@@ -49,3 +55,4 @@ With **Controller actions** enabled, IterVC exposes three actions to SteamVR Inp
 
 - The panel and controller actions only work when the game runs on SteamVR. They do not appear when the game uses the Oculus/Meta runtime or Virtual Desktop's VDXR runtime. Profile switching still works in those cases, because it only depends on SteamVR running.
 - Only one profile can be linked to SteamVR sessions.
+- The wrist menu position is tuned for common controllers; it may sit slightly differently on some models.

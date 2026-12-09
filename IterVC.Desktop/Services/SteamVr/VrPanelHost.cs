@@ -17,15 +17,17 @@ using IterVC.Desktop.Views.Vr;
 namespace IterVC.Desktop.Services.SteamVr;
 
 /// <summary>
-/// Hosts <see cref="VrPanelView"/> in an off-screen top level, renders it to BGRA frames while the SteamVR
-/// dashboard shows it, and turns laser-pointer input into clicks. Input uses hit testing plus the
+/// Hosts an in-headset view (<see cref="VrPanelView"/> or <see cref="WristMenuView"/>) in an off-screen top
+/// level, renders it to BGRA frames while SteamVR shows it, and turns laser-pointer input into clicks. Input uses hit testing plus the
 /// controls' automation providers (public API), so buttons run their commands exactly as on the desktop.
 /// Must be used on the UI thread.
 /// </summary>
 internal sealed class VrPanelHost : IDisposable
 {
-    public const int PanelWidth = 1024;
-    public const int PanelHeight = 640;
+    public const int DashboardWidth = 1024;
+    public const int DashboardHeight = 640;
+    public const int WristWidth = 640;
+    public const int WristHeight = 400;
     private static readonly TimeSpan FrameInterval = TimeSpan.FromMilliseconds(66);
     private const double ScrollStep = 60;
     private const string HoverClass = "vr-hover";
@@ -35,8 +37,10 @@ internal sealed class VrPanelHost : IDisposable
     private readonly RenderTargetBitmap _bitmap;
     private readonly DispatcherTimer _timer;
     private readonly Action<byte[], int, int> _submitFrame;
-    private readonly byte[] _frame = new byte[PanelWidth * PanelHeight * 4];
-    private readonly byte[] _previousFrame = new byte[PanelWidth * PanelHeight * 4];
+    private readonly int _width;
+    private readonly int _height;
+    private readonly byte[] _frame;
+    private readonly byte[] _previousFrame;
     private bool _hasPreviousFrame;
     private bool _visible;
     private bool _disposed;
@@ -44,15 +48,19 @@ internal sealed class VrPanelHost : IDisposable
     private Button? _pressed;
     private Point _lastPointer = new(-1, -1);
 
-    public VrPanelHost(VrPanelViewModel viewModel, Action<byte[], int, int> submitFrame)
+    public VrPanelHost(Control view, int width, int height, Action<byte[], int, int> submitFrame)
     {
         _submitFrame = submitFrame;
-        _root = new EmbeddableControlRoot(new OffscreenPanelImpl { ClientSize = new Size(PanelWidth, PanelHeight) })
+        _width = width;
+        _height = height;
+        _frame = new byte[width * height * 4];
+        _previousFrame = new byte[width * height * 4];
+        _root = new EmbeddableControlRoot(new OffscreenPanelImpl { ClientSize = new Size(width, height) })
         {
-            Content = new VrPanelView { DataContext = viewModel }
+            Content = view
         };
         _root.Prepare();
-        _bitmap = new RenderTargetBitmap(new PixelSize(PanelWidth, PanelHeight), new Vector(96, 96));
+        _bitmap = new RenderTargetBitmap(new PixelSize(width, height), new Vector(96, 96));
         _timer = new DispatcherTimer(FrameInterval, DispatcherPriority.Render, (_, _) => RenderFrame());
     }
 
@@ -127,8 +135,8 @@ internal sealed class VrPanelHost : IDisposable
         var handle = GCHandle.Alloc(_frame, GCHandleType.Pinned);
         try
         {
-            _bitmap.CopyPixels(new PixelRect(0, 0, PanelWidth, PanelHeight), handle.AddrOfPinnedObject(),
-                _frame.Length, PanelWidth * 4);
+            _bitmap.CopyPixels(new PixelRect(0, 0, _width, _height), handle.AddrOfPinnedObject(),
+                _frame.Length, _width * 4);
         }
         finally { handle.Free(); }
 
@@ -138,7 +146,7 @@ internal sealed class VrPanelHost : IDisposable
         if (_hasPreviousFrame && _frame.AsSpan().SequenceEqual(_previousFrame)) return;
         _frame.CopyTo(_previousFrame, 0);
         _hasPreviousFrame = true;
-        _submitFrame(_frame, PanelWidth, PanelHeight);
+        _submitFrame(_frame, _width, _height);
     }
 
     private Button? FindButton(Point point)

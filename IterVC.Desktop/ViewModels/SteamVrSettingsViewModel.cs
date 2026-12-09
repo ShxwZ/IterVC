@@ -44,6 +44,11 @@ public sealed partial class SteamVrSettingsViewModel : ViewModelBase
     [ObservableProperty] private bool _isEnabled;
     [ObservableProperty] private bool _startWithSteamVr;
     [ObservableProperty] private bool _showDashboardPanel = true;
+    [ObservableProperty] private bool _wristMenuEnabled = true;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsWristMenuOnRightHand))]
+    private bool _isWristMenuOnLeftHand = true;
     [ObservableProperty] private bool _controllerActionsEnabled = true;
     [ObservableProperty] private bool _hapticsEnabled = true;
     [ObservableProperty] private bool _restoreAfterSession = true;
@@ -56,6 +61,18 @@ public sealed partial class SteamVrSettingsViewModel : ViewModelBase
     private SteamVrConnectionState _connectionState = SteamVrConnectionState.Disabled;
 
     public string StatusText => Texts.State(ConnectionState);
+
+    /// <summary>Second radio button of the hand choice; mirrors <see cref="IsWristMenuOnLeftHand"/>.</summary>
+    public bool IsWristMenuOnRightHand
+    {
+        get => !IsWristMenuOnLeftHand;
+        set
+        {
+            if (value) IsWristMenuOnLeftHand = false;
+        }
+    }
+
+    public SteamVrHand WristMenuHand => IsWristMenuOnLeftHand ? SteamVrHand.Left : SteamVrHand.Right;
     public bool IsConnected => ConnectionState == SteamVrConnectionState.Connected;
 
     /// <summary>Raised after a setting that changes what the SteamVR service must do.</summary>
@@ -69,6 +86,8 @@ public sealed partial class SteamVrSettingsViewModel : ViewModelBase
             IsEnabled = settings.SteamVrIntegrationEnabled;
             StartWithSteamVr = settings.StartWithSteamVr;
             ShowDashboardPanel = settings.SteamVrDashboardPanelEnabled;
+            WristMenuEnabled = settings.SteamVrWristMenuEnabled;
+            IsWristMenuOnLeftHand = settings.SteamVrWristMenuHand == SteamVrHand.Left;
             ControllerActionsEnabled = settings.SteamVrControllerActionsEnabled;
             HapticsEnabled = settings.SteamVrHapticsEnabled;
             RestoreAfterSession = settings.RestoreDevicesAfterSteamVr;
@@ -93,6 +112,13 @@ public sealed partial class SteamVrSettingsViewModel : ViewModelBase
 
     partial void OnShowDashboardPanelChanged(bool value) =>
         Persist(settings => settings.SteamVrDashboardPanelEnabled = value, affectsService: true);
+
+    partial void OnWristMenuEnabledChanged(bool value) =>
+        Persist(settings => settings.SteamVrWristMenuEnabled = value, affectsService: true);
+
+    partial void OnIsWristMenuOnLeftHandChanged(bool value) =>
+        Persist(settings => settings.SteamVrWristMenuHand = value ? SteamVrHand.Left : SteamVrHand.Right,
+            affectsService: true);
 
     partial void OnControllerActionsEnabledChanged(bool value) =>
         Persist(settings => settings.SteamVrControllerActionsEnabled = value, affectsService: true);

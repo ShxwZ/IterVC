@@ -1,3 +1,5 @@
+using IterVC.Core.SteamVr;
+
 namespace IterVC.Core.Settings;
 
 public enum CloseBehavior
@@ -187,6 +189,12 @@ public sealed class AppSettings
 
     /// <summary>Show the IterVC panel in the SteamVR dashboard.</summary>
     public bool SteamVrDashboardPanelEnabled { get; set; } = true;
+
+    /// <summary>Show the small IterVC menu on a wrist when looking at it.</summary>
+    public bool SteamVrWristMenuEnabled { get; set; } = true;
+
+    /// <summary>Controller hand that carries the wrist menu.</summary>
+    public SteamVrHand SteamVrWristMenuHand { get; set; } = SteamVrHand.Left;
 
     /// <summary>Expose IterVC actions to SteamVR controller bindings.</summary>
     public bool SteamVrControllerActionsEnabled { get; set; } = true;

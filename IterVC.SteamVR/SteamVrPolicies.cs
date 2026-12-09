@@ -18,10 +18,10 @@ internal static class SteamVrPointerMapping
     }
 
     public static SteamVrPointerEvent Create(SteamVrPointerKind kind, float x, float y, int width, int height,
-        double scrollDelta = 0)
+        double scrollDelta = 0, SteamVrPanel panel = SteamVrPanel.Dashboard)
     {
         var (panelX, panelY) = ToPanel(x, y, width, height);
-        return new SteamVrPointerEvent(kind, panelX, panelY, scrollDelta);
+        return new SteamVrPointerEvent(kind, panelX, panelY, scrollDelta, panel);
     }
 }
 
