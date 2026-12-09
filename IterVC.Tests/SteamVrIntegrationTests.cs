@@ -131,12 +131,12 @@ public sealed class SteamVrIntegrationTests
     {
         var lookups = 0;
         using var service = new SteamVrService(
-            new SteamVrHostPaths(@"C:\IterVC\IterVC.exe", Path.GetTempPath(), null),
+            new SteamVrHostPaths(@"C:\IterVC\IterVC.exe", Path.GetTempPath()),
             NullLogger<SteamVrService>.Instance,
             () => { Interlocked.Increment(ref lookups); return null; });
         Assert.AreEqual(SteamVrConnectionState.Disabled, service.State);
 
-        service.Configure(new SteamVrServiceConfiguration { Monitor = true, DashboardPanel = true });
+        service.Configure(new SteamVrServiceConfiguration { Monitor = true, WristMenu = true });
         await WaitForAsync(() => service.State == SteamVrConnectionState.WaitingForSteamVr);
         // The state is announced just before the first lookup, so wait for the lookup itself.
         await WaitForAsync(() => Volatile.Read(ref lookups) > 0);
@@ -149,13 +149,13 @@ public sealed class SteamVrIntegrationTests
     [TestMethod]
     public void Service_IgnoresCallsBeforeConfigurationAndAfterDisposal()
     {
-        var service = new SteamVrService(new SteamVrHostPaths("IterVC.exe", Path.GetTempPath(), null),
+        var service = new SteamVrService(new SteamVrHostPaths("IterVC.exe", Path.GetTempPath()),
             NullLogger<SteamVrService>.Instance, () => null);
-        service.SubmitPanelFrame(SteamVrPanel.Wrist, new byte[16], 2, 2);
+        service.SubmitPanelFrame(new byte[16], 2, 2);
         service.PulseHaptics();
         service.Dispose();
 
-        service.SubmitPanelFrame(SteamVrPanel.Wrist, new byte[16], 2, 2);
+        service.SubmitPanelFrame(new byte[16], 2, 2);
         service.PulseHaptics();
         service.Dispose();
         Assert.ThrowsException<ObjectDisposedException>(() => service.Configure(SteamVrServiceConfiguration.Off));
@@ -178,14 +178,6 @@ public sealed class SteamVrIntegrationTests
         Assert.IsFalse(windowsStartup.ShouldShowWindowAfterStartup(hiddenStartupPreference: true));
         Assert.IsTrue(windowsStartup.ShouldShowWindowAfterStartup(hiddenStartupPreference: false));
         Assert.IsFalse(windowsStartup.ShouldActivatePrimaryInstance);
-    }
-
-    [TestMethod]
-    public void PointerMapping_KeepsThePanelTheEventCameFrom()
-    {
-        var pointer = SteamVrPointerMapping.Create(SteamVrPointerKind.Up, 320, 200, 640, 400, panel: SteamVrPanel.Wrist);
-        Assert.AreEqual(SteamVrPanel.Wrist, pointer.Panel);
-        Assert.AreEqual((320d, 200d), (pointer.X, pointer.Y));
     }
 
     [DataTestMethod]

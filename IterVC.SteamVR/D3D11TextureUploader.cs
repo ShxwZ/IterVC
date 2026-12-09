@@ -5,7 +5,7 @@ namespace IterVC.SteamVR;
 
 /// <summary>
 /// Minimal Direct3D 11 interop that keeps one BGRA texture and updates it from CPU pixels, so the
-/// dashboard panel can be handed to SteamVR with <c>SetOverlayTexture</c>. Calls COM vtables directly
+/// wrist menu can be handed to SteamVR with <c>SetOverlayTexture</c>. Calls COM vtables directly
 /// to avoid a graphics dependency. Not thread-safe: use it from a single thread.
 /// </summary>
 internal sealed unsafe class D3D11TextureUploader : IDisposable

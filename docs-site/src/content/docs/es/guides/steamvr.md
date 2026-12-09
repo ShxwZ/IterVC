@@ -30,20 +30,11 @@ Elija **No cambiar los dispositivos** para no usar esta automatización.
 
 ## Menú en la muñeca
 
-**Menú en la muñeca** (activado por defecto) coloca un menú pequeño de IterVC sobre un mando, como un reloj. Aparece al girar el antebrazo hacia la cara y mirarlo, y se oculta al apartar la vista. Púlselo con el láser de la otra mano; mientras el láser está encima, no se oculta.
+**Menú en la muñeca** (activado por defecto) coloca un reloj pequeño de IterVC, de unos 7 cm, sobre el dorso de una muñeca. Aparece al levantar el antebrazo y mirarlo como para ver la hora, y se oculta al apartar la vista. Púlselo con el láser de la otra mano; mientras el láser está encima, no se oculta.
 
-Tiene cuatro botones: micrófono, ruteo, silencio de las aplicaciones y **Perfil**, que pasa al siguiente perfil de dispositivos. Elija la mano con **Mano izquierda** / **Mano derecha**.
+Tiene cuatro botones: micro, ruteo, silencio de las aplicaciones y el perfil activo, que pasa al siguiente perfil de dispositivos. El anillo exterior se pone verde mientras IterVC está ruteando. Elija la mano con **Mano izquierda** / **Mano derecha**.
 
-## Panel en el menú de SteamVR
-
-**Pestaña de IterVC en el menú de SteamVR** añade una pestaña de IterVC al menú (dashboard) de SteamVR. Apunte con el mando para:
-
-- activar o desactivar el ruteo, el micrófono, el silencio de las aplicaciones y el chatbox OSC;
-- aplicar un perfil de dispositivos;
-- incluir o excluir aplicaciones capturadas;
-- ver los medidores de nivel.
-
-El panel solo se dibuja mientras es visible en el visor. Los ajustes que necesitan teclado siguen en la ventana de escritorio.
+Para ver la ventana completa de IterVC en VR, use la vista de escritorio de SteamVR; la ventana no debe estar oculta en la bandeja del sistema.
 
 ## Acciones para los mandos
 
@@ -53,6 +44,6 @@ Con **Acciones para los mandos** activado, IterVC ofrece tres acciones a SteamVR
 
 ## Limitaciones
 
-- El panel y las acciones de los mandos solo funcionan si el juego usa SteamVR. No aparecen si el juego usa el runtime de Oculus/Meta o el runtime VDXR de Virtual Desktop. El cambio de perfil sí funciona en esos casos, porque solo depende de que SteamVR esté abierto.
+- El menú de la muñeca y las acciones de los mandos solo funcionan si el juego usa SteamVR. No aparecen si el juego usa el runtime de Oculus/Meta o el runtime VDXR de Virtual Desktop. El cambio de perfil sí funciona en esos casos, porque solo depende de que SteamVR esté abierto.
 - Solo se puede vincular un perfil a las sesiones de SteamVR.
 - La posición del menú en la muñeca está ajustada para los mandos habituales; en algunos modelos puede quedar algo desplazada.

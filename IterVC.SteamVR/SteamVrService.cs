@@ -17,7 +17,6 @@ namespace IterVC.SteamVR;
 public sealed class SteamVrService : ISteamVrService
 {
     private const string ServerProcessName = "vrserver";
-    private const string WristOverlayKey = "itervc.wrist";
     private static readonly TimeSpan WaitingPollInterval = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan ServerCheckInterval = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan FailedConnectBackoff = TimeSpan.FromSeconds(10);
@@ -25,7 +24,6 @@ public sealed class SteamVrService : ISteamVrService
     private static readonly TimeSpan WristDiagnosticInterval = TimeSpan.FromSeconds(10);
     private const int VisibleLoopMilliseconds = 15;
     private const int HiddenLoopMilliseconds = 50;
-    private const float DashboardWidthInMeters = 2.0f;
 
     private readonly SteamVrHostPaths _paths;
     private readonly ILogger<SteamVrService> _logger;
@@ -48,7 +46,6 @@ public sealed class SteamVrService : ISteamVrService
     private DateTime _nextConnectAttemptUtc = DateTime.MinValue;
     private DateTime _nextServerCheckUtc = DateTime.MinValue;
     private SteamVrServiceConfiguration? _applied;
-    private ulong _dashboardThumbnail;
     private bool _inputReady;
     private bool _inputFailed;
     private ulong _actionSet;
@@ -69,8 +66,7 @@ public sealed class SteamVrService : ISteamVrService
     private (float Facing, float Gaze, float Distance) _closestWristMeasurement;
     private readonly TrackedDevicePose_t[] _poses = new TrackedDevicePose_t[OpenVR.k_unMaxTrackedDeviceCount];
 
-    private readonly PanelSurface _dashboard = new(SteamVrPanel.Dashboard);
-    private readonly PanelSurface _wrist = new(SteamVrPanel.Wrist);
+    private readonly PanelSurface _wrist = new();
 
     public SteamVrService(SteamVrHostPaths paths, ILogger<SteamVrService> logger)
         : this(paths, logger, FindServerProcessId)
@@ -87,7 +83,7 @@ public sealed class SteamVrService : ISteamVrService
     public SteamVrConnectionState State => (SteamVrConnectionState)Volatile.Read(ref _state);
 
     public event EventHandler<SteamVrConnectionState>? StateChanged;
-    public event EventHandler<SteamVrPanelVisibility>? PanelVisibilityChanged;
+    public event EventHandler<bool>? PanelVisibilityChanged;
     public event EventHandler<SteamVrPointerEvent>? PointerInput;
     public event EventHandler<SteamVrAction>? ActionTriggered;
     public event EventHandler<bool>? ManifestRegistrationChanged;
@@ -111,14 +107,14 @@ public sealed class SteamVrService : ISteamVrService
         Wake();
     }
 
-    public void SubmitPanelFrame(SteamVrPanel panel, ReadOnlySpan<byte> bgraPixels, int width, int height)
+    public void SubmitPanelFrame(ReadOnlySpan<byte> bgraPixels, int width, int height)
     {
         var length = width * height * 4;
         if (width <= 0 || height <= 0 || bgraPixels.Length < length) return;
         lock (_gate)
         {
             if (_disposed) return;
-            Surface(panel).Queue(bgraPixels[..length], width, height);
+            _wrist.Queue(bgraPixels[..length], width, height);
         }
 
         Wake();
@@ -156,8 +152,6 @@ public sealed class SteamVrService : ISteamVrService
         try { _wake.Set(); }
         catch (ObjectDisposedException) { }
     }
-
-    private PanelSurface Surface(SteamVrPanel panel) => panel == SteamVrPanel.Wrist ? _wrist : _dashboard;
 
     private void Run()
     {
@@ -244,10 +238,8 @@ public sealed class SteamVrService : ISteamVrService
         UpdateWristMenu();
         PollActions(configuration);
         PlayRequestedHaptics(configuration);
-        UploadPendingFrame(_dashboard);
         UploadPendingFrame(_wrist);
-        var anyVisible = _dashboard.IsVisible || _wrist.IsVisible;
-        _wake.WaitOne(anyVisible ? VisibleLoopMilliseconds : HiddenLoopMilliseconds);
+        _wake.WaitOne(_wrist.IsVisible ? VisibleLoopMilliseconds : HiddenLoopMilliseconds);
     }
 
     private bool TryConnect(int? serverProcessId)
@@ -303,12 +295,6 @@ public sealed class SteamVrService : ISteamVrService
             else UnregisterApplication();
         }
 
-        if (configuration.DashboardPanel && _dashboard.Handle == 0) CreateDashboardOverlay(configuration);
-        else if (!configuration.DashboardPanel && _dashboard.Handle != 0) DestroyOverlay(_dashboard);
-        else if (_dashboard.Handle != 0 && previous is not null
-                 && (previous.PanelWidth != configuration.PanelWidth || previous.PanelHeight != configuration.PanelHeight))
-            SetMouseScale(_dashboard.Handle, configuration.PanelWidth, configuration.PanelHeight);
-
         if (configuration.WristMenu && _wrist.Handle == 0) CreateWristOverlay(configuration);
         else if (!configuration.WristMenu && _wrist.Handle != 0) DestroyOverlay(_wrist);
         if (_wrist.Handle != 0) ApplyWristConfiguration(configuration, previous);
@@ -357,34 +343,11 @@ public sealed class SteamVrService : ISteamVrService
         Raise(ManifestRegistrationChanged, false);
     }
 
-    private void CreateDashboardOverlay(SteamVrServiceConfiguration configuration)
-    {
-        var overlay = OpenVR.Overlay;
-        ulong main = 0, thumbnail = 0;
-        var error = overlay.CreateDashboardOverlay(SteamVrIdentity.DashboardOverlayKey,
-            SteamVrIdentity.DashboardOverlayName, ref main, ref thumbnail);
-        if (error != EVROverlayError.None)
-        {
-            _logger.LogWarning("Could not create the SteamVR dashboard panel: {Error}", error);
-            return;
-        }
-
-        _dashboard.Handle = main;
-        _dashboardThumbnail = thumbnail;
-        overlay.SetOverlayWidthInMeters(main, DashboardWidthInMeters);
-        overlay.SetOverlayInputMethod(main, VROverlayInputMethod.Mouse);
-        overlay.SetOverlayFlag(main, VROverlayFlags.SendVRSmoothScrollEvents, true);
-        SetMouseScale(main, configuration.PanelWidth, configuration.PanelHeight);
-        if (_paths.ThumbnailPath is { } thumbnailPath && File.Exists(thumbnailPath))
-            overlay.SetOverlayFromFile(_dashboardThumbnail, thumbnailPath);
-        _logger.LogInformation("SteamVR dashboard panel created");
-    }
-
     private void CreateWristOverlay(SteamVrServiceConfiguration configuration)
     {
         var overlay = OpenVR.Overlay;
         ulong handle = 0;
-        var error = overlay.CreateOverlay(WristOverlayKey, SteamVrIdentity.DashboardOverlayName, ref handle);
+        var error = overlay.CreateOverlay(SteamVrIdentity.WristOverlayKey, SteamVrIdentity.OverlayName, ref handle);
         if (error != EVROverlayError.None)
         {
             _logger.LogWarning("Could not create the SteamVR wrist menu: {Error}", error);
@@ -396,7 +359,7 @@ public sealed class SteamVrService : ISteamVrService
         overlay.SetOverlayInputMethod(handle, VROverlayInputMethod.Mouse);
         // Lets the other hand's laser click the menu without opening the SteamVR dashboard.
         overlay.SetOverlayFlag(handle, VROverlayFlags.MakeOverlaysInteractiveIfVisible, true);
-        SetMouseScale(handle, configuration.WristPanelWidth, configuration.WristPanelHeight);
+        SetMouseScale(handle, configuration.PanelWidth, configuration.PanelHeight);
         overlay.HideOverlay(handle);
         _wristDevice = OpenVR.k_unTrackedDeviceIndexInvalid;
         _wristVisibility.Reset();
@@ -406,14 +369,14 @@ public sealed class SteamVrService : ISteamVrService
     private void ApplyWristConfiguration(SteamVrServiceConfiguration configuration, SteamVrServiceConfiguration? previous)
     {
         if (previous is not null && previous.WristMenu && previous.WristMenuHand == configuration.WristMenuHand
-            && previous.WristPanelWidth == configuration.WristPanelWidth
-            && previous.WristPanelHeight == configuration.WristPanelHeight)
+            && previous.PanelWidth == configuration.PanelWidth
+            && previous.PanelHeight == configuration.PanelHeight)
             return;
 
         _wristHand = configuration.WristMenuHand;
         _wristLocalTransform = WristMenuGeometry.LocalTransform(_wristHand);
         _wristDevice = OpenVR.k_unTrackedDeviceIndexInvalid; // Re-attach on the next update.
-        SetMouseScale(_wrist.Handle, configuration.WristPanelWidth, configuration.WristPanelHeight);
+        SetMouseScale(_wrist.Handle, configuration.PanelWidth, configuration.PanelHeight);
     }
 
     private static void SetMouseScale(ulong handle, int width, int height)
@@ -427,17 +390,12 @@ public sealed class SteamVrService : ISteamVrService
         if (surface.Handle != 0)
         {
             try { OpenVR.Overlay.DestroyOverlay(surface.Handle); }
-            catch (Exception exception) { _logger.LogDebug(exception, "Could not destroy the {Panel} overlay", surface.Panel); }
+            catch (Exception exception) { _logger.LogDebug(exception, "Could not destroy the wrist menu"); }
         }
 
         surface.Handle = 0;
-        if (surface.Panel == SteamVrPanel.Dashboard) _dashboardThumbnail = 0;
-        else
-        {
-            _wristDevice = OpenVR.k_unTrackedDeviceIndexInvalid;
-            _wristVisibility.Reset();
-        }
-
+        _wristDevice = OpenVR.k_unTrackedDeviceIndexInvalid;
+        _wristVisibility.Reset();
         SetPanelVisible(surface, false);
     }
 
@@ -480,14 +438,8 @@ public sealed class SteamVrService : ISteamVrService
             return false;
         }
 
-        if (_dashboard.Handle != 0)
-        {
-            PumpOverlayEvents(_dashboard, _applied?.PanelWidth ?? 1024, _applied?.PanelHeight ?? 640);
-            SetPanelVisible(_dashboard, OpenVR.Overlay.IsOverlayVisible(_dashboard.Handle));
-        }
-
         if (_wrist.Handle != 0)
-            PumpOverlayEvents(_wrist, _applied?.WristPanelWidth ?? 640, _applied?.WristPanelHeight ?? 400);
+            PumpOverlayEvents(_wrist, _applied?.PanelWidth ?? 400, _applied?.PanelHeight ?? 400);
 
         return true;
     }
@@ -502,20 +454,20 @@ public sealed class SteamVrService : ISteamVrService
             SteamVrPointerEvent? pointer = (EVREventType)vrEvent.eventType switch
             {
                 EVREventType.VREvent_MouseMove =>
-                    SteamVrPointerMapping.Create(SteamVrPointerKind.Move, mouse.x, mouse.y, width, height, panel: surface.Panel),
+                    SteamVrPointerMapping.Create(SteamVrPointerKind.Move, mouse.x, mouse.y, width, height),
                 EVREventType.VREvent_MouseButtonDown when mouse.button == (uint)EVRMouseButton.Left =>
-                    SteamVrPointerMapping.Create(SteamVrPointerKind.Down, mouse.x, mouse.y, width, height, panel: surface.Panel),
+                    SteamVrPointerMapping.Create(SteamVrPointerKind.Down, mouse.x, mouse.y, width, height),
                 EVREventType.VREvent_MouseButtonUp when mouse.button == (uint)EVRMouseButton.Left =>
-                    SteamVrPointerMapping.Create(SteamVrPointerKind.Up, mouse.x, mouse.y, width, height, panel: surface.Panel),
+                    SteamVrPointerMapping.Create(SteamVrPointerKind.Up, mouse.x, mouse.y, width, height),
                 EVREventType.VREvent_MouseLeave =>
-                    new SteamVrPointerEvent(SteamVrPointerKind.Leave, -1, -1, Panel: surface.Panel),
+                    new SteamVrPointerEvent(SteamVrPointerKind.Leave, -1, -1),
                 EVREventType.VREvent_ScrollSmooth or EVREventType.VREvent_ScrollDiscrete =>
-                    new SteamVrPointerEvent(SteamVrPointerKind.Scroll, -1, -1, vrEvent.data.scroll.ydelta, surface.Panel),
+                    new SteamVrPointerEvent(SteamVrPointerKind.Scroll, -1, -1, vrEvent.data.scroll.ydelta),
                 _ => null
             };
 
             if (pointer is not { } value) continue;
-            if (surface.Panel == SteamVrPanel.Wrist && value.Kind != SteamVrPointerKind.Leave)
+            if (value.Kind != SteamVrPointerKind.Leave)
                 _wristPointerActiveUntilUtc = DateTime.UtcNow + PointerActivityHold;
             Raise(PointerInput, value);
         }
@@ -654,7 +606,7 @@ public sealed class SteamVrService : ISteamVrService
             if (surface.Uploader is null)
             {
                 surface.UploaderFailed = true;
-                _logger.LogInformation("Direct3D 11 is unavailable; the SteamVR {Panel} uses raw uploads", surface.Panel);
+                _logger.LogInformation("Direct3D 11 is unavailable; the SteamVR wrist menu uses raw uploads");
             }
         }
 
@@ -672,7 +624,7 @@ public sealed class SteamVrService : ISteamVrService
                 if (error != EVROverlayError.None && !surface.TextureErrorLogged)
                 {
                     surface.TextureErrorLogged = true;
-                    _logger.LogWarning("SteamVR rejected the {Panel} texture: {Error}", surface.Panel, error);
+                    _logger.LogWarning("SteamVR rejected the wrist menu texture: {Error}", error);
                 }
                 return;
             }
@@ -698,9 +650,7 @@ public sealed class SteamVrService : ISteamVrService
     private void Disconnect()
     {
         if (!_connected) return;
-        DestroyOverlay(_dashboard);
         DestroyOverlay(_wrist);
-        _dashboard.ReleaseGraphics();
         _wrist.ReleaseGraphics();
         _inputReady = false;
         _inputFailed = false;
@@ -716,7 +666,7 @@ public sealed class SteamVrService : ISteamVrService
     {
         if (surface.IsVisible == visible) return;
         surface.IsVisible = visible;
-        Raise(PanelVisibilityChanged, new SteamVrPanelVisibility(surface.Panel, visible));
+        Raise(PanelVisibilityChanged, visible);
     }
 
     private void SetState(SteamVrConnectionState state)
@@ -752,15 +702,14 @@ public sealed class SteamVrService : ISteamVrService
         }
     }
 
-    /// <summary>One overlay plus its pending frame and graphics resources.</summary>
-    private sealed class PanelSurface(SteamVrPanel panel)
+    /// <summary>The wrist menu overlay plus its pending frame and graphics resources.</summary>
+    private sealed class PanelSurface
     {
         private byte[] _pendingFrame = [];
         private int _pendingWidth;
         private int _pendingHeight;
         private bool _hasPendingFrame;
 
-        public SteamVrPanel Panel { get; } = panel;
         public ulong Handle { get; set; }
         public bool IsVisible { get; set; }
         public byte[] UploadFrame { get; private set; } = [];

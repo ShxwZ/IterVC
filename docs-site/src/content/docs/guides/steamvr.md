@@ -30,20 +30,11 @@ Choose **Do not change devices** to keep this automation off.
 
 ## Wrist menu
 
-**Wrist menu** (on by default) attaches a small IterVC menu to one controller, like a watch. It appears when you turn your forearm towards your face and look at it, and hides when you look away. Click it with the laser of your other hand; it stays up while the laser is on it.
+**Wrist menu** (on by default) puts a small IterVC watch, about 7 cm wide, on the back of one wrist. It appears when you raise your forearm and look at it as if checking the time, and hides when you look away. Click it with the laser of your other hand; it stays up while the laser is on it.
 
-It has four buttons: microphone, routing, applications mute and **Profile**, which switches to the next device profile. Choose the hand that carries it with **Left hand** / **Right hand**.
+It has four buttons: microphone, routing, applications mute and the active profile, which switches to the next device profile. The outer ring turns green while IterVC is routing. Choose the hand that carries it with **Left hand** / **Right hand**.
 
-## Panel in the SteamVR dashboard
-
-**IterVC tab in the SteamVR dashboard** adds an IterVC tab to the SteamVR dashboard. Point at it with your controller to:
-
-- turn routing, the microphone, the application mute and the OSC chatbox on or off;
-- apply a device profile;
-- include or exclude captured applications;
-- watch the level meters.
-
-The panel only renders while it is visible in the headset. Settings that need a keyboard stay in the desktop window.
+To see the full IterVC window in VR, use SteamVR's desktop view; the window must not be hidden in the system tray.
 
 ## Controller actions
 
@@ -53,6 +44,6 @@ With **Controller actions** enabled, IterVC exposes three actions to SteamVR Inp
 
 ## Limitations
 
-- The panel and controller actions only work when the game runs on SteamVR. They do not appear when the game uses the Oculus/Meta runtime or Virtual Desktop's VDXR runtime. Profile switching still works in those cases, because it only depends on SteamVR running.
+- The wrist menu and controller actions only work when the game runs on SteamVR. They do not appear when the game uses the Oculus/Meta runtime or Virtual Desktop's VDXR runtime. Profile switching still works in those cases, because it only depends on SteamVR running.
 - Only one profile can be linked to SteamVR sessions.
 - The wrist menu position is tuned for common controllers; it may sit slightly differently on some models.

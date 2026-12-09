@@ -10,8 +10,8 @@ internal static class SteamVrIdentity
 {
     public const string AppKey = "itervc.desktop";
     public const string LaunchArgument = "--steamvr";
-    public const string DashboardOverlayKey = "itervc.dashboard";
-    public const string DashboardOverlayName = "IterVC";
+    public const string WristOverlayKey = "itervc.wrist";
+    public const string OverlayName = "IterVC";
 
     public const string ManifestFileName = "itervc.vrmanifest";
     public const string ActionManifestFileName = "itervc_actions.json";
@@ -51,6 +51,7 @@ internal static class SteamVrManifestBuilder
             ["launch_type"] = "binary",
             ["binary_path_windows"] = executablePath,
             ["arguments"] = SteamVrIdentity.LaunchArgument,
+            // Required by SteamVR for startup overlay apps (auto-launch), even without a dashboard tab.
             ["is_dashboard_overlay"] = true,
             ["action_manifest_path"] = actionManifestPath,
             ["strings"] = new JsonObject

@@ -129,7 +129,6 @@ public sealed class App : Application
                         steamVrSettings,
                         services.GetRequiredService<ISettingsService>(),
                         RunHotkeyActionAsync,
-                        services.GetRequiredService<SteamVrHostPaths>(),
                         services.GetRequiredService<ILogger<SteamVrCoordinator>>());
                     steamVr.Start();
                 }

@@ -35,15 +35,11 @@ public sealed class SteamVrTexts : ObservableObject
     public string StartWithSteamVrHelp => Pick(
         "Se registra como app de inicio de SteamVR (Ajustes de SteamVR › Inicio/Apagado). La ventana no se abre en el escritorio.",
         "Registers IterVC as a SteamVR startup app (SteamVR Settings › Startup/Shutdown). The window stays hidden on the desktop.");
-    public string PanelTitle => Pick("PANEL EN VR", "IN-VR PANEL");
-    public string ShowPanel => Pick("Pestaña de IterVC en el menú de SteamVR", "IterVC tab in the SteamVR dashboard");
-    public string ShowPanelHelp => Pick(
-        "Controla el ruteo, el micrófono, las apps y los perfiles sin quitarte el visor. Solo se dibuja mientras lo miras.",
-        "Control routing, microphone, apps and profiles without taking the headset off. It only renders while you look at it.");
+    public string PanelTitle => Pick("EN VR", "IN VR");
     public string WristMenu => Pick("Menú en la muñeca", "Wrist menu");
     public string WristMenuHelp => Pick(
-        "Aparece al mirarte la muñeca: micrófono, ruteo, apps y cambio de perfil. Púlsalo con el láser de la otra mano.",
-        "Shows up when you look at your wrist: microphone, routing, apps and profile switching. Click it with the other hand's laser.");
+        "Un reloj que aparece al mirarte la muñeca: micro, ruteo, apps y cambio de perfil. Púlsalo con el láser de la otra mano.",
+        "A watch that shows up when you look at your wrist: mic, routing, apps and profile switching. Click it with the other hand's laser.");
     public string WristLeft => Pick("Mano izquierda", "Left hand");
     public string WristRight => Pick("Mano derecha", "Right hand");
     public string ControllersTitle => Pick("MANDOS", "CONTROLLERS");
@@ -94,27 +90,9 @@ public sealed class SteamVrTexts : ObservableObject
         "Cambiaste de dispositivos durante la sesión; se mantiene tu selección.",
         "You changed devices during the session; your selection was kept.");
 
-    // ---- In-headset panel ----
-    public string PanelRouting => Pick("Ruteo", "Routing");
-    public string PanelMicrophone => Pick("Micrófono", "Microphone");
-    public string PanelApplications => Pick("Apps", "Apps");
-    public string PanelOsc => Pick("Chatbox OSC", "OSC chatbox");
-    public string On => Pick("Activado", "On");
-    public string Off => Pick("Desactivado", "Off");
-    public string Muted => Pick("Silenciadas", "Muted");
-    public string Audible => Pick("Sonando", "Audible");
-    public string RoutingActive => Pick("RUTEANDO", "ROUTING");
-    public string RoutingInactive => Pick("INACTIVO", "INACTIVE");
-    public string PanelProfiles => Pick("PERFILES", "PROFILES");
-    public string PanelNoProfiles => Pick("Sin perfiles guardados", "No saved profiles");
-    public string PanelCapturedApps => Pick("APPS EN LA MEZCLA", "APPS IN THE MIX");
-    public string PanelNoApps => Pick("No hay apps con audio", "No apps playing audio");
-    public string PanelMeters => Pick("NIVELES", "LEVELS");
-    public string PanelMeterApps => Pick("Apps", "Apps");
-    public string PanelMeterMicrophone => Pick("Mic", "Mic");
-    public string PanelMeterOutput => Pick("Salida", "Output");
-    public string WristNextProfile => Pick("Perfil", "Profile");
-    public string NoActiveProfile => Pick("Sin perfil", "No profile");
-    public string PanelIncluded => Pick("En la mezcla", "In the mix");
-    public string PanelExcluded => Pick("Fuera", "Excluded");
+    // ---- Wrist menu ----
+    public string WristMicrophone => Pick("Micro", "Mic");
+    public string WristRouting => Pick("Ruteo", "Routing");
+    public string WristApplications => Pick("Apps", "Apps");
+    public string NoActiveProfile => Pick("Perfil", "Profile");
 }

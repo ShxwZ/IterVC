@@ -390,7 +390,8 @@ public sealed class AudioRouterService : IAudioRouterService
     /// </summary>
     public void SetMicrophoneBoost(float boost)
     {
-        _microphoneBoost = Math.Clamp(boost, 0f, 5f); // tope alto para que los tests no saturan
+        // Safety ceiling above the UI maximum (8x); the bus limiter handles the resulting level.
+        _microphoneBoost = Math.Clamp(boost, 0f, 10f);
         ApplyMicrophoneVolume();
     }
 

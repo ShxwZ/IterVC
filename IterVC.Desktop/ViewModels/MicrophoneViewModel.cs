@@ -43,16 +43,20 @@ public sealed partial class MicrophoneViewModel : ViewModelBase
     private float _boost = 1f;
 
     public const float BoostMinimumDb = -6f;
-    public const float BoostMaximumDb = 9.5f;
+    public const float BoostMaximumDb = 18f;
+    public const float BoostMinimum = 0.5f;
+
+    /// <summary>Highest microphone gain: 8x (about +18 dB), for quiet microphones. The bus limiter keeps it from clipping.</summary>
+    public const float BoostMaximum = 8f;
 
     /// <summary>
-    /// Slider position for <see cref="Boost"/> in dB (0.5x at the left end, 3x at the right end).
+    /// Slider position for <see cref="Boost"/> in dB (0.5x at the left end, 8x at the right end).
     /// The setting stays a linear multiplier.
     /// </summary>
     public float BoostDb
     {
         get => GainMath.LinearToDb(Boost, BoostMinimumDb, BoostMaximumDb);
-        set => Boost = GainMath.SliderDbToLinear(value, BoostMinimumDb, BoostMaximumDb, 0.5f, 3f);
+        set => Boost = GainMath.SliderDbToLinear(value, BoostMinimumDb, BoostMaximumDb, BoostMinimum, BoostMaximum);
     }
 
     public async Task HydrateAsync(AppSettings settings, CancellationToken cancellationToken = default)

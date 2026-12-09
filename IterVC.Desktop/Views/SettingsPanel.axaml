@@ -334,7 +334,7 @@
 									</StackPanel>
 								</Grid>
 								<!-- Moves in dB, from 0.5x (-6 dB) to 3x (+9.5 dB). -->
-								<Slider Minimum="-6" Maximum="9.5" Value="{Binding Audio.Microphone.BoostDb}"
+								<Slider Minimum="-6" Maximum="18" Value="{Binding Audio.Microphone.BoostDb}"
 										SmallChange="0.5" LargeChange="3" />
 								<TextBlock Text="{Binding Texts.MixAppsBoostHelp}" FontSize="9.5"
 										   Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" />
@@ -588,10 +588,6 @@
 									<RadioButton GroupName="SteamVrWristHand" Content="{Binding Settings.SteamVr.Texts.WristLeft}" IsChecked="{Binding Settings.SteamVr.IsWristMenuOnLeftHand}" />
 									<RadioButton GroupName="SteamVrWristHand" Content="{Binding Settings.SteamVr.Texts.WristRight}" IsChecked="{Binding Settings.SteamVr.IsWristMenuOnRightHand}" />
 								</StackPanel>
-							</StackPanel>
-							<StackPanel Spacing="3">
-								<CheckBox Content="{Binding Settings.SteamVr.Texts.ShowPanel}" IsChecked="{Binding Settings.SteamVr.ShowDashboardPanel}" />
-								<TextBlock Text="{Binding Settings.SteamVr.Texts.ShowPanelHelp}" TextWrapping="Wrap" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" Margin="28,0,0,0" />
 							</StackPanel>
 
 							<Separator Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,4" />

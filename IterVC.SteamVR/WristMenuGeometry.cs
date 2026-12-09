@@ -11,12 +11,12 @@ namespace IterVC.SteamVR;
 /// </summary>
 internal static class WristMenuGeometry
 {
-    /// <summary>Physical width of the menu: about the size of a large watch face.</summary>
-    public const float WidthInMeters = 0.15f;
+    /// <summary>Physical width of the menu: a large smartwatch, still easy to hit with a laser pointer.</summary>
+    public const float WidthInMeters = 0.07f;
 
     // On the back of the wrist: behind the controller head (towards the forearm), on the outer side of the hand.
-    private const float BackOffset = 0.10f;
-    private const float OuterOffset = 0.04f;
+    private const float BackOffset = 0.09f;
+    private const float OuterOffset = 0.035f;
     private const float DownOffset = 0.01f;
 
     /// <summary>

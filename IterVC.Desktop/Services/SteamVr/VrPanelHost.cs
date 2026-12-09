@@ -17,16 +17,14 @@ using IterVC.Desktop.Views.Vr;
 namespace IterVC.Desktop.Services.SteamVr;
 
 /// <summary>
-/// Hosts an in-headset view (<see cref="VrPanelView"/> or <see cref="WristMenuView"/>) in an off-screen top
-/// level, renders it to BGRA frames while SteamVR shows it, and turns laser-pointer input into clicks. Input uses hit testing plus the
+/// Hosts an in-headset view (the <see cref="WristMenuView"/>) in an off-screen top level, renders it to BGRA
+/// frames while SteamVR shows it, and turns laser-pointer input into clicks. Input uses hit testing plus the
 /// controls' automation providers (public API), so buttons run their commands exactly as on the desktop.
 /// Must be used on the UI thread.
 /// </summary>
 internal sealed class VrPanelHost : IDisposable
 {
-    public const int DashboardWidth = 1024;
-    public const int DashboardHeight = 640;
-    public const int WristWidth = 640;
+    public const int WristWidth = 400;
     public const int WristHeight = 400;
     private static readonly TimeSpan FrameInterval = TimeSpan.FromMilliseconds(66);
     private const double ScrollStep = 60;

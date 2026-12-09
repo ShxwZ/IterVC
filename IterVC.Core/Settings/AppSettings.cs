@@ -88,7 +88,7 @@ public sealed class AppSettings
 
     /// <summary>
     /// Multiplicador extra aplicado encima de <see cref="MicrophoneVolume"/>: 1.0 = sin boost,
-    /// 2.0 = doble de volumen efectivo. Rango recomendado 0.5 - 3.0.
+    /// 2.0 = doble de volumen efectivo. Rango de la interfaz 0.5 - 8.0.
     /// </summary>
     public float MicrophoneBoost { get; set; } = 1.0f;
 
@@ -186,9 +186,6 @@ public sealed class AppSettings
 
     /// <summary>Register IterVC as a SteamVR startup overlay app.</summary>
     public bool StartWithSteamVr { get; set; }
-
-    /// <summary>Show the IterVC panel in the SteamVR dashboard.</summary>
-    public bool SteamVrDashboardPanelEnabled { get; set; } = true;
 
     /// <summary>Show the small IterVC menu on a wrist when looking at it.</summary>
     public bool SteamVrWristMenuEnabled { get; set; } = true;

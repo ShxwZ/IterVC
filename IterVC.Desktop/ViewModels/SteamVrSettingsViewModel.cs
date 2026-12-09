@@ -43,7 +43,6 @@ public sealed partial class SteamVrSettingsViewModel : ViewModelBase
 
     [ObservableProperty] private bool _isEnabled;
     [ObservableProperty] private bool _startWithSteamVr;
-    [ObservableProperty] private bool _showDashboardPanel = true;
     [ObservableProperty] private bool _wristMenuEnabled = true;
 
     [ObservableProperty]
@@ -85,7 +84,6 @@ public sealed partial class SteamVrSettingsViewModel : ViewModelBase
         {
             IsEnabled = settings.SteamVrIntegrationEnabled;
             StartWithSteamVr = settings.StartWithSteamVr;
-            ShowDashboardPanel = settings.SteamVrDashboardPanelEnabled;
             WristMenuEnabled = settings.SteamVrWristMenuEnabled;
             IsWristMenuOnLeftHand = settings.SteamVrWristMenuHand == SteamVrHand.Left;
             ControllerActionsEnabled = settings.SteamVrControllerActionsEnabled;
@@ -109,9 +107,6 @@ public sealed partial class SteamVrSettingsViewModel : ViewModelBase
 
     partial void OnStartWithSteamVrChanged(bool value) =>
         Persist(settings => settings.StartWithSteamVr = value, affectsService: true);
-
-    partial void OnShowDashboardPanelChanged(bool value) =>
-        Persist(settings => settings.SteamVrDashboardPanelEnabled = value, affectsService: true);
 
     partial void OnWristMenuEnabledChanged(bool value) =>
         Persist(settings => settings.SteamVrWristMenuEnabled = value, affectsService: true);

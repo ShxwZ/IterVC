@@ -11,7 +11,6 @@ public sealed partial class AudioMetersViewModel : ViewModelBase
     private ApplicationsViewModel? _applications;
     private bool _started;
     private bool _isViewVisible = true;
-    private bool _isVrViewVisible;
 
     public AudioMetersViewModel(IAudioRouterService router)
     {
@@ -50,17 +49,9 @@ public sealed partial class AudioMetersViewModel : ViewModelBase
         UpdateTimer();
     }
 
-    /// <summary>Keeps the meters refreshing while the SteamVR dashboard panel shows them.</summary>
-    internal void SetVrViewVisible(bool isVisible)
-    {
-        if (_isVrViewVisible == isVisible) return;
-        _isVrViewVisible = isVisible;
-        UpdateTimer();
-    }
-
     private void UpdateTimer()
     {
-        if (_started && (_isViewVisible || _isVrViewVisible))
+        if (_started && _isViewVisible)
         {
             if (!_timer.IsEnabled)
                 _timer.Start();

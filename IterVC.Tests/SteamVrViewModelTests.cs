@@ -103,36 +103,31 @@ public sealed class SteamVrViewModelTests
     }
 
     [TestMethod]
-    public async Task Panel_TogglesUseTheSharedActionPathAndProfilesApplyLikeTheSelector()
+    public async Task WristMenu_TogglesUseTheSharedActionPathAndProfileButtonCyclesProfiles()
     {
         var main = CreateMain(out var audio);
         HydrateProfiles(audio);
         var actions = new List<HotkeyAction>();
-        using var panel = new VrPanelViewModel(main, new SteamVrTexts(Core.Localization.LocalizationService.Instance),
+        using var wrist = new WristMenuViewModel(main, new SteamVrTexts(Core.Localization.LocalizationService.Instance),
             action => { actions.Add(action); return Task.CompletedTask; });
 
-        await panel.ToggleRoutingCommand.ExecuteAsync(null);
-        await panel.ToggleMicrophoneCommand.ExecuteAsync(null);
-        await panel.ToggleApplicationsMuteCommand.ExecuteAsync(null);
+        await wrist.ToggleRoutingCommand.ExecuteAsync(null);
+        await wrist.ToggleMicrophoneCommand.ExecuteAsync(null);
+        await wrist.ToggleApplicationsMuteCommand.ExecuteAsync(null);
         CollectionAssert.AreEqual(new[]
         {
             HotkeyAction.ToggleRouting, HotkeyAction.ToggleMicrophone, HotkeyAction.ToggleApplicationsMute
         }, actions);
 
-        Assert.AreEqual(2, panel.Profiles.Count);
-        panel.Profiles.Single(item => item.Profile.Id == "vr").ApplyCommand.Execute(null);
+        Assert.IsTrue(wrist.HasProfiles);
+        Assert.AreEqual("Desk", wrist.ActiveProfileName);
+        wrist.NextProfileCommand.Execute(null);
         Assert.AreEqual("vr", audio.Profiles.SelectedProfile?.Id);
-        Assert.IsTrue(panel.Profiles.Single(item => item.Profile.Id == "vr").IsActive);
-        Assert.IsFalse(panel.Profiles.Single(item => item.Profile.Id == "desk").IsActive);
-        Assert.AreEqual("headset", audio.SelectedOutputDevice?.Id);
+        Assert.AreEqual("VR", wrist.ActiveProfileName);
+        Assert.AreEqual("headset", audio.SelectedOutputDevice?.Id, "Cycling applies the profile like the selector.");
 
-        panel.NextProfileCommand.Execute(null);
+        wrist.NextProfileCommand.Execute(null);
         Assert.AreEqual("desk", audio.Profiles.SelectedProfile?.Id, "Cycling wraps around to the first profile.");
-        Assert.AreEqual("Desk", panel.ActiveProfileName);
-
-        var wasEnabled = panel.IsOscEnabled;
-        panel.ToggleOscCommand.Execute(null);
-        Assert.AreNotEqual(wasEnabled, panel.IsOscEnabled);
         await main.DisposeAsync();
     }
 

@@ -196,8 +196,7 @@ internal static class Program
         var steamVrDirectory = Path.Combine(Path.GetDirectoryName(logsDirectory)!, "SteamVR");
         services.AddSingleton(new SteamVrHostPaths(
             Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "IterVC.exe"),
-            steamVrDirectory,
-            Path.Combine(steamVrDirectory, "dashboard_icon.png")));
+            steamVrDirectory));
         services.AddSingleton<ISteamVrService>(sp => new SteamVrService(
             sp.GetRequiredService<SteamVrHostPaths>(),
             sp.GetRequiredService<ILogger<SteamVrService>>()));

@@ -115,7 +115,7 @@ Optional SteamVR integration built on Valve's OpenVR SDK (see `ThirdParty/OpenVR
 
 - SteamVR session detection (IterVC never starts SteamVR)
 - Startup overlay registration and controller actions (SteamVR Input)
-- The IterVC panel in the SteamVR dashboard
+- A watch-sized IterVC menu on the wrist
 
 It is idle, and the OpenVR library is never loaded, unless the user enables the integration.
 
