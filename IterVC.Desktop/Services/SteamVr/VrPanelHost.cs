@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Embedding;
 using Avalonia.Controls.Embedding.Offscreen;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Threading;
@@ -32,6 +33,9 @@ internal sealed class VrPanelHost : IDisposable
     private const string PressedClass = "vr-pressed";
     private const string DragHandleClass = "drag-handle";
 
+    // Moving the pressed laser this far turns the press into a scroll of the list under it.
+    private const double ScrollDragThreshold = 12;
+
     private readonly EmbeddableControlRoot _root;
     private readonly RenderTargetBitmap _bitmap;
     private readonly DispatcherTimer _timer;
@@ -46,6 +50,10 @@ internal sealed class VrPanelHost : IDisposable
     private Control? _hovered;
     private Control? _pressed;
     private bool _dragging;
+    private ScrollViewer? _scrollViewer;
+    private Point _pressPoint;
+    private double _offsetAtPress;
+    private bool _scrollingByDrag;
     private Point _lastPointer = new(-1, -1);
 
     public VrPanelHost(Control view, int width, int height, Action<byte[], int, int> submitFrame)
@@ -57,7 +65,11 @@ internal sealed class VrPanelHost : IDisposable
         _previousFrame = new byte[width * height * 4];
         _root = new EmbeddableControlRoot(new OffscreenPanelImpl { ClientSize = new Size(width, height) })
         {
-            Content = view
+            Content = view,
+            // Top levels get an opaque theme background and a white fallback for windows without
+            // transparency; clear both so the view's rounded corners stay transparent in the headset.
+            Background = Brushes.Transparent,
+            TransparencyBackgroundFallback = Brushes.Transparent
         };
         _root.Prepare();
         _bitmap = new RenderTargetBitmap(new PixelSize(width, height), new Vector(96, 96));
@@ -95,12 +107,14 @@ internal sealed class VrPanelHost : IDisposable
         {
             case SteamVrPointerKind.Move:
                 _lastPointer = new Point(pointer.X, pointer.Y);
+                if (UpdateScrollDrag()) break;
                 if (!_dragging) SetHovered(FindTarget(_lastPointer));
                 break;
             case SteamVrPointerKind.Down:
                 _lastPointer = new Point(pointer.X, pointer.Y);
                 var pressedTarget = FindTarget(_lastPointer);
                 SetPressed(pressedTarget);
+                BeginScrollDrag();
                 if (pressedTarget is not null && IsDragHandle(pressedTarget))
                 {
                     _dragging = true;
@@ -110,7 +124,10 @@ internal sealed class VrPanelHost : IDisposable
             case SteamVrPointerKind.Up:
                 _lastPointer = new Point(pointer.X, pointer.Y);
                 var pressed = _pressed;
+                var wasScrolling = _scrollingByDrag;
+                EndScrollDrag();
                 SetPressed(null);
+                if (wasScrolling) break;
                 if (_dragging)
                 {
                     EndDrag();
@@ -148,6 +165,8 @@ internal sealed class VrPanelHost : IDisposable
         // Run any pending layout now: input and bindings may have changed sizes or scroll offsets since
         // the last frame, and the off-screen root has no render loop that would do it first.
         _root.UpdateLayout();
+        // Render draws over the previous frame; start from transparent so the rounded corners stay clear.
+        using (_bitmap.CreateDrawingContext(true)) { }
         _bitmap.Render(_root);
 
         var handle = GCHandle.Alloc(_frame, GCHandleType.Pinned);
@@ -165,6 +184,39 @@ internal sealed class VrPanelHost : IDisposable
         _frame.CopyTo(_previousFrame, 0);
         _hasPreviousFrame = true;
         _submitFrame(_frame, _width, _height);
+    }
+
+    /// <summary>Remembers the list under a press, so moving the pressed laser can scroll it like a touch screen.</summary>
+    private void BeginScrollDrag()
+    {
+        var target = HitTest(_root, _lastPointer);
+        _scrollViewer = _dragging ? null : target as ScrollViewer ?? target?.FindAncestorOfType<ScrollViewer>();
+        _pressPoint = _lastPointer;
+        _offsetAtPress = _scrollViewer?.Offset.Y ?? 0;
+        _scrollingByDrag = false;
+    }
+
+    /// <summary>Scrolls the pressed list with the pointer. Returns true while a scroll drag is active.</summary>
+    private bool UpdateScrollDrag()
+    {
+        if (_scrollViewer is null || _pressed is null && !_scrollingByDrag) return false;
+        var delta = _lastPointer.Y - _pressPoint.Y;
+        if (!_scrollingByDrag)
+        {
+            if (Math.Abs(delta) < ScrollDragThreshold) return false;
+            _scrollingByDrag = true;
+            SetPressed(null); // A scroll is not a click.
+        }
+
+        var maxY = Math.Max(0, _scrollViewer.Extent.Height - _scrollViewer.Viewport.Height);
+        _scrollViewer.Offset = new Vector(_scrollViewer.Offset.X, Math.Clamp(_offsetAtPress - delta, 0, maxY));
+        return true;
+    }
+
+    private void EndScrollDrag()
+    {
+        _scrollViewer = null;
+        _scrollingByDrag = false;
     }
 
     /// <summary>Called when the drag ends without a button-up on the menu (trigger released elsewhere).</summary>
@@ -249,6 +301,7 @@ internal sealed class VrPanelHost : IDisposable
 
     private void ClearPointerState()
     {
+        EndScrollDrag();
         if (_dragging) EndDrag();
         SetHovered(null);
         SetPressed(null);

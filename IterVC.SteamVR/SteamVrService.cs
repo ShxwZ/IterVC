@@ -381,6 +381,8 @@ public sealed class SteamVrService : ISteamVrService
         overlay.SetOverlayInputMethod(handle, VROverlayInputMethod.Mouse);
         // Lets the other hand's laser click the menu without opening the SteamVR dashboard.
         overlay.SetOverlayFlag(handle, VROverlayFlags.MakeOverlaysInteractiveIfVisible, true);
+        // Thumbstick or touchpad scrolling over the menu (the application list).
+        overlay.SetOverlayFlag(handle, VROverlayFlags.SendVRSmoothScrollEvents, true);
         SetMouseScale(handle, configuration.PanelWidth, configuration.PanelHeight);
         overlay.HideOverlay(handle);
         _wristDevice = OpenVR.k_unTrackedDeviceIndexInvalid;
