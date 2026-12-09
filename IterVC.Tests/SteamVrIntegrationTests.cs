@@ -311,6 +311,24 @@ public sealed class SteamVrIntegrationTests
         Assert.IsFalse(WristMenuGeometry.IsValidPlacement(null));
     }
 
+    [TestMethod]
+    public void Pointing_OnlyCountsWhenTheOtherHandAimsAtTheMenu()
+    {
+        // Menu lying flat (facing up) at 1 m height; identity rotation would face +Z, so turn it.
+        var menu = new float[] { 1, 0, 0, 0, 0, 0, 1, 1f, 0, -1, 0, -0.3f };
+        // Controller 40 cm above, pointing straight down (-Z mapped to -Y).
+        var aiming = new float[] { 1, 0, 0, 0, 0, 0, 1, 1.4f, 0, -1, 0, -0.3f };
+        // Same spot, pointing forward (-Z world) like when playing.
+        var playing = new float[] { 1, 0, 0, 0, 0, 1, 0, 1.4f, 0, 0, 1, -0.3f };
+        // Pointing down but 50 cm to the side.
+        var aside = new float[] { 1, 0, 0, 0.5f, 0, 0, 1, 1.4f, 0, -1, 0, -0.3f };
+
+        Assert.IsTrue(WristMenuGeometry.IsPointedAt(aiming, menu, margin: 0.03f));
+        Assert.IsFalse(WristMenuGeometry.IsPointedAt(playing, menu, margin: 0.03f), "The game keeps the controllers.");
+        Assert.IsFalse(WristMenuGeometry.IsPointedAt(aside, menu, margin: 0.03f));
+        Assert.IsTrue(WristMenuGeometry.IsPointedAt(aside, menu, margin: 0.5f), "A larger margin keeps it interactive.");
+    }
+
     private static async Task WaitForAsync(Func<bool> condition)
     {
         var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);

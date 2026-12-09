@@ -67,6 +67,9 @@ public sealed class SteamVrService : ISteamVrService
     private (float Facing, float Gaze, float Distance) _closestWristMeasurement;
     private readonly TrackedDevicePose_t[] _poses = new TrackedDevicePose_t[OpenVR.k_unMaxTrackedDeviceCount];
     private bool _dragging;
+    private bool _wristInteractive;
+    private const float PointingMargin = 0.03f;
+    private const float InteractivePointingMargin = 0.08f;
     private uint _dragPointerDevice = OpenVR.k_unTrackedDeviceIndexInvalid;
     private float[] _dragPointerStart = [];
     private float[] _dragMenuStart = [];
@@ -379,8 +382,10 @@ public sealed class SteamVrService : ISteamVrService
         _wrist.Handle = handle;
         overlay.SetOverlayWidthInMeters(handle, WristMenuGeometry.WidthInMeters);
         overlay.SetOverlayInputMethod(handle, VROverlayInputMethod.Mouse);
-        // Lets the other hand's laser click the menu without opening the SteamVR dashboard.
-        overlay.SetOverlayFlag(handle, VROverlayFlags.MakeOverlaysInteractiveIfVisible, true);
+        // Laser input is only enabled while the other hand aims at the menu (see UpdateInteractivity),
+        // because an interactive overlay takes the controllers away from the game.
+        _wristInteractive = false;
+        overlay.SetOverlayFlag(handle, VROverlayFlags.MakeOverlaysInteractiveIfVisible, false);
         // Thumbstick or touchpad scrolling over the menu (the application list).
         overlay.SetOverlayFlag(handle, VROverlayFlags.SendVRSmoothScrollEvents, true);
         SetMouseScale(handle, configuration.PanelWidth, configuration.PanelHeight);
@@ -538,7 +543,11 @@ public sealed class SteamVrService : ISteamVrService
         }
 
         var controllerMatrix = FromHmdMatrix(controller.mDeviceToAbsoluteTracking);
-        if (UpdateDrag(system, overlay, device, controllerMatrix)) return;
+        if (UpdateDrag(system, overlay, device, controllerMatrix))
+        {
+            SetInteractive(overlay, true);
+            return;
+        }
 
         var headMatrix = FromHmdMatrix(head.mDeviceToAbsoluteTracking);
         var (menuPosition, menuNormal) = WristMenuGeometry.MenuPose(controllerMatrix, _wristLocalTransform);
@@ -547,6 +556,7 @@ public sealed class SteamVrService : ISteamVrService
         var visible = _wristVisibility.Update(menuPosition, menuNormal, headPosition, headForward,
             DateTime.UtcNow < _wristPointerActiveUntilUtc);
         LogWristDiagnostics(visible);
+        UpdateInteractivity(system, overlay, visible, controllerMatrix);
 
         if (visible == _wrist.IsVisible) return;
         var error = visible ? overlay.ShowOverlay(_wrist.Handle) : overlay.HideOverlay(_wrist.Handle);
@@ -650,8 +660,49 @@ public sealed class SteamVrService : ISteamVrService
         return (state.ulButtonPressed & (1UL << TriggerButton)) != 0;
     }
 
+    /// <summary>
+    /// Makes the menu take laser input only while the other hand aims at it (or is using it), so the game
+    /// keeps the controllers the rest of the time, even while the menu is on screen.
+    /// </summary>
+    private void UpdateInteractivity(CVRSystem system, CVROverlay overlay, bool visible, float[] wristMatrix)
+    {
+        var interactive = false;
+        if (visible)
+        {
+            if (DateTime.UtcNow < _wristPointerActiveUntilUtc)
+            {
+                interactive = true;
+            }
+            else
+            {
+                var pointerRole = _wristHand == SteamVrHand.Left
+                    ? ETrackedControllerRole.RightHand
+                    : ETrackedControllerRole.LeftHand;
+                var pointer = system.GetTrackedDeviceIndexForControllerRole(pointerRole);
+                if (pointer != OpenVR.k_unTrackedDeviceIndexInvalid && pointer < _poses.Length
+                    && _poses[pointer].bPoseIsValid)
+                {
+                    interactive = WristMenuGeometry.IsPointedAt(
+                        FromHmdMatrix(_poses[pointer].mDeviceToAbsoluteTracking),
+                        WristMenuGeometry.Multiply(wristMatrix, _wristLocalTransform),
+                        _wristInteractive ? InteractivePointingMargin : PointingMargin);
+                }
+            }
+        }
+
+        SetInteractive(overlay, interactive);
+    }
+
+    private void SetInteractive(CVROverlay overlay, bool interactive)
+    {
+        if (_wristInteractive == interactive || _wrist.Handle == 0) return;
+        _wristInteractive = interactive;
+        overlay.SetOverlayFlag(_wrist.Handle, VROverlayFlags.MakeOverlaysInteractiveIfVisible, interactive);
+    }
+
     private void HideWristMenu()
     {
+        if (_wrist.Handle != 0) SetInteractive(OpenVR.Overlay, false);
         if (_dragging)
         {
             // Abandon the move and re-attach the menu to the controller at its previous spot.

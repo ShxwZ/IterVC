@@ -96,6 +96,48 @@ internal static class WristMenuGeometry
     public static float[] RelativeTo(float[] controllerToWorld, float[] menuToWorld) =>
         Multiply(InverseRigid(controllerToWorld), menuToWorld);
 
+    /// <summary>Physical height of the menu, from the 800x320 panel aspect.</summary>
+    public const float HeightInMeters = WidthInMeters * 320f / 800f;
+
+    // SteamVR's laser starts at the controller "tip", which is tilted from the raw pose on most controllers;
+    // testing a fan of directions covers that without knowing the model.
+    private static readonly float[] PointingTiltsRadians = [0f, -0.6f, 0.6f, -1.0f];
+    private const float MaxPointingDistance = 1.5f;
+
+    /// <summary>
+    /// Whether the controller is aiming at the menu, so the menu should take laser input. Outside that,
+    /// the game keeps the controllers. <paramref name="margin"/> enlarges the menu rectangle; use a larger
+    /// one while already interactive so the laser does not flicker on and off at the edge.
+    /// </summary>
+    public static bool IsPointedAt(float[] pointerToWorld, float[] menuToWorld, float margin)
+    {
+        var origin = TransformPoint(pointerToWorld, Vector3.Zero);
+        var center = TransformPoint(menuToWorld, Vector3.Zero);
+        var axisX = Vector3.Normalize(TransformDirection(menuToWorld, Vector3.UnitX));
+        var axisY = Vector3.Normalize(TransformDirection(menuToWorld, Vector3.UnitY));
+        var normal = Vector3.Normalize(TransformDirection(menuToWorld, Vector3.UnitZ));
+
+        foreach (var tilt in PointingTiltsRadians)
+        {
+            var (sin, cos) = MathF.SinCos(tilt);
+            // Forward (-Z) tilted about the controller's X axis.
+            var local = new Vector3(0, sin, -cos);
+            var direction = Vector3.Normalize(TransformDirection(pointerToWorld, local));
+            var facing = Vector3.Dot(direction, normal);
+            if (MathF.Abs(facing) < 1e-4f) continue;
+
+            var distance = Vector3.Dot(center - origin, normal) / facing;
+            if (distance <= 0 || distance > MaxPointingDistance) continue;
+
+            var offset = origin + direction * distance - center;
+            if (MathF.Abs(Vector3.Dot(offset, axisX)) <= WidthInMeters / 2 + margin
+                && MathF.Abs(Vector3.Dot(offset, axisY)) <= HeightInMeters / 2 + margin)
+                return true;
+        }
+
+        return false;
+    }
+
     /// <summary>True when a stored placement has the right shape and only finite values.</summary>
     public static bool IsValidPlacement(IReadOnlyList<float>? placement) =>
         placement is { Count: 12 } && placement.All(float.IsFinite);
