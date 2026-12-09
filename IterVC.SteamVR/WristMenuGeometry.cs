@@ -11,8 +11,11 @@ namespace IterVC.SteamVR;
 /// </summary>
 internal static class WristMenuGeometry
 {
-    /// <summary>Physical length of the menu along the forearm; its height follows the 5:2 aspect.</summary>
-    public const float WidthInMeters = 0.18f;
+    /// <summary>
+    /// Physical size of one panel pixel. The menu keeps this scale while it grows or shrinks, so a 800 px
+    /// wide panel is 18 cm long and the 320 px height is 7.2 cm.
+    /// </summary>
+    public const float MetersPerPixel = 0.18f / 800f;
 
     // Centered along the back of the forearm: the 18 cm menu starts just behind the controller head.
     private const float BackOffset = 0.15f;
@@ -96,9 +99,6 @@ internal static class WristMenuGeometry
     public static float[] RelativeTo(float[] controllerToWorld, float[] menuToWorld) =>
         Multiply(InverseRigid(controllerToWorld), menuToWorld);
 
-    /// <summary>Physical height of the menu, from the 800x320 panel aspect.</summary>
-    public const float HeightInMeters = WidthInMeters * 320f / 800f;
-
     // SteamVR's laser starts at the controller "tip", which is tilted from the raw pose on most controllers;
     // testing a fan of directions covers that without knowing the model.
     private static readonly float[] PointingTiltsRadians = [0f, -0.6f, 0.6f, -1.0f];
@@ -109,7 +109,8 @@ internal static class WristMenuGeometry
     /// the game keeps the controllers. <paramref name="margin"/> enlarges the menu rectangle; use a larger
     /// one while already interactive so the laser does not flicker on and off at the edge.
     /// </summary>
-    public static bool IsPointedAt(float[] pointerToWorld, float[] menuToWorld, float margin)
+    public static bool IsPointedAt(float[] pointerToWorld, float[] menuToWorld, float margin,
+        float widthInMeters, float heightInMeters)
     {
         var origin = TransformPoint(pointerToWorld, Vector3.Zero);
         var center = TransformPoint(menuToWorld, Vector3.Zero);
@@ -130,13 +131,23 @@ internal static class WristMenuGeometry
             if (distance <= 0 || distance > MaxPointingDistance) continue;
 
             var offset = origin + direction * distance - center;
-            if (MathF.Abs(Vector3.Dot(offset, axisX)) <= WidthInMeters / 2 + margin
-                && MathF.Abs(Vector3.Dot(offset, axisY)) <= HeightInMeters / 2 + margin)
+            if (MathF.Abs(Vector3.Dot(offset, axisX)) <= widthInMeters / 2 + margin
+                && MathF.Abs(Vector3.Dot(offset, axisY)) <= heightInMeters / 2 + margin)
                 return true;
         }
 
         return false;
     }
+
+    /// <summary>A pure translation along the menu's own X axis (its reading direction).</summary>
+    public static float[] TranslationX(float meters) => [1, 0, 0, meters, 0, 1, 0, 0, 0, 0, 1, 0];
+
+    /// <summary>
+    /// Offset that keeps the menu's left edge (the drag handle) in place when the panel is wider than its
+    /// collapsed width: the overlay is centered on its transform, so the center moves by half the growth.
+    /// </summary>
+    public static float AnchorOffset(int widthInPixels, int collapsedWidthInPixels) =>
+        (widthInPixels - collapsedWidthInPixels) / 2f * MetersPerPixel;
 
     /// <summary>True when a stored placement has the right shape and only finite values.</summary>
     public static bool IsValidPlacement(IReadOnlyList<float>? placement) =>

@@ -30,9 +30,14 @@ Elija **No cambiar los dispositivos** para no usar esta automatización.
 
 ## Menú en la muñeca
 
-**Menú en la muñeca** (activado por defecto) coloca una barra de IterVC, de unos 18 cm, a lo largo del dorso de un antebrazo. Aparece al levantar el antebrazo y mirarlo como para ver la hora, y se oculta al apartar la vista. Púlselo con el láser de la otra mano; mientras el láser está encima, no se oculta.
+**Menú en la muñeca** (activado por defecto) coloca una barra pequeña de IterVC, de unos 10 cm, a lo largo del dorso de un antebrazo. Aparece al levantar el antebrazo y mirarlo como para ver la hora, y se oculta al apartar la vista. Púlselo con el láser de la otra mano; mientras el láser está encima, no se oculta.
 
-Tiene cuatro botones (micro, ruteo, silencio de las aplicaciones y el perfil activo, que pasa al siguiente perfil de dispositivos) y las aplicaciones con sonido: pulse una para añadirla a la mezcla o quitarla; arrastre la lista para desplazarla. Los botones laterales del extremo derecho cambian entre las aplicaciones y la **mezcla**: la ganancia de aplicaciones y la del micrófono de la pestaña Mezcla, como barras que se arrastran con el láser o se ajustan con − y +. El anillo exterior se pone verde mientras IterVC está ruteando. Elija la mano con **Mano izquierda** / **Mano derecha**.
+Tiene cuatro botones: micro, ruteo, silencio de las aplicaciones y el perfil activo, que pasa al siguiente perfil de dispositivos. Los dos botones laterales del extremo derecho despliegan más opciones a su lado y alargan el menú hasta unos 18 cm hacia la mano; pulse el mismo botón otra vez para plegarlo:
+
+- **Aplicaciones**: las aplicaciones con sonido; pulse una para añadirla a la mezcla o quitarla, arrastre la lista para desplazarla.
+- **Mezcla**: la ganancia de aplicaciones y la del micrófono de la pestaña Mezcla, como barras que se arrastran con el láser o se ajustan con − y +.
+
+ El anillo exterior se pone verde mientras IterVC está ruteando. Elija la mano con **Mano izquierda** / **Mano derecha**.
 
 Para moverlo, apunte al asa de su extremo izquierdo, mantenga pulsado el gatillo y mueva la mano; suelte el gatillo para dejarlo. La nueva posición sigue unida a ese mando y se recuerda. **Restablecer posición** lo devuelve al antebrazo; cambiar de mano también lo restablece.
 

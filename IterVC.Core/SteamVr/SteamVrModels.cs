@@ -80,8 +80,11 @@ public sealed record SteamVrServiceConfiguration
     /// </summary>
     public IReadOnlyList<float>? WristMenuPlacement { get; init; }
 
-    /// <summary>Wrist menu width in pixels; the frames submitted must use this size.</summary>
-    public int PanelWidth { get; init; } = 800;
+    /// <summary>
+    /// Collapsed wrist menu width in pixels. Wider frames make the menu longer at the same scale, growing
+    /// away from the drag handle.
+    /// </summary>
+    public int PanelWidth { get; init; } = 432;
 
     /// <summary>Wrist menu height in pixels; the frames submitted must use this size.</summary>
     public int PanelHeight { get; init; } = 320;

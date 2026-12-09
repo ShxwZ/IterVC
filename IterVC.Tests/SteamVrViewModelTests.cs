@@ -166,7 +166,10 @@ public sealed class SteamVrViewModelTests
         using var wrist = new WristMenuViewModel(main, new SteamVrTexts(Core.Localization.LocalizationService.Instance),
             _ => Task.CompletedTask);
 
+        Assert.IsFalse(wrist.IsExpanded, "The menu starts folded, with only the actions.");
+        wrist.ShowApplicationsPageCommand.Execute(null);
         Assert.IsTrue(wrist.ShowApplications);
+        Assert.IsTrue(wrist.IsExpanded);
         wrist.ShowMixPageCommand.Execute(null);
         Assert.IsTrue(wrist.ShowMix);
         Assert.IsFalse(wrist.ShowApplications);
@@ -187,8 +190,8 @@ public sealed class SteamVrViewModelTests
         wrist.AppsGainUpCommand.Execute(null);
         Assert.IsTrue(audio.AppsVolume > 0f);
 
-        wrist.ShowApplicationsPageCommand.Execute(null);
-        Assert.IsTrue(wrist.ShowApplications);
+        wrist.ShowMixPageCommand.Execute(null);
+        Assert.IsFalse(wrist.IsExpanded, "Tapping the open page again folds the menu.");
         await main.DisposeAsync();
     }
 

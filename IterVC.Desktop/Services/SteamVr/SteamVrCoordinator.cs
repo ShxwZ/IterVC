@@ -101,7 +101,7 @@ internal sealed class SteamVrCoordinator : IDisposable
             WristMenuHand = _settingsViewModel.WristMenuHand,
             WristMenuPlacement = _settingsViewModel.WristMenuPlacement,
             ControllerActions = enabled && _settingsViewModel.ControllerActionsEnabled,
-            PanelWidth = VrPanelHost.WristWidth,
+            PanelWidth = VrPanelHost.WristCollapsedWidth,
             PanelHeight = VrPanelHost.WristHeight
         });
 
@@ -209,11 +209,19 @@ internal sealed class SteamVrCoordinator : IDisposable
         try
         {
             _wristViewModel = new WristMenuViewModel(_main, _settingsViewModel.Texts, _runAction);
-            _wristPanel = new VrPanelHost(new WristMenuView { DataContext = _wristViewModel },
-                VrPanelHost.WristWidth, VrPanelHost.WristHeight,
+            var viewModel = _wristViewModel;
+            _wristPanel = new VrPanelHost(new WristMenuView { DataContext = viewModel },
+                VrPanelHost.WristCollapsedWidth, VrPanelHost.WristHeight,
                 (frame, width, height) => _service.SubmitPanelFrame(frame, width, height));
             _wristPanel.DragStarted += (_, _) => _service.BeginPanelDrag();
             _wristPanel.DragEnded += (_, _) => _service.EndPanelDrag();
+            viewModel.PropertyChanged += (_, args) =>
+            {
+                // Opening the applications or the mix widens the menu; closing them folds it back.
+                if (args.PropertyName == nameof(WristMenuViewModel.IsExpanded))
+                    _wristPanel?.Resize(viewModel.IsExpanded ? VrPanelHost.WristExpandedWidth : VrPanelHost.WristCollapsedWidth,
+                        VrPanelHost.WristHeight);
+            };
         }
         catch (Exception exception)
         {

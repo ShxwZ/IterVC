@@ -26,7 +26,12 @@ namespace IterVC.Desktop.Services.SteamVr;
 /// </summary>
 internal sealed class VrPanelHost : IDisposable
 {
-    public const int WristWidth = 800;
+    /// <summary>Wrist menu width with only the handle, the actions and the side buttons.</summary>
+    public const int WristCollapsedWidth = 432;
+
+    /// <summary>Wrist menu width with the applications or the mix shown next to the actions.</summary>
+    public const int WristExpandedWidth = 800;
+
     public const int WristHeight = 320;
     private static readonly TimeSpan FrameInterval = TimeSpan.FromMilliseconds(66);
     private const double ScrollStep = 60;
@@ -42,13 +47,15 @@ internal sealed class VrPanelHost : IDisposable
     private const double ScrollDragThreshold = 12;
 
     private readonly EmbeddableControlRoot _root;
-    private readonly RenderTargetBitmap _bitmap;
+    private readonly OffscreenPanelImpl _surface;
+    private readonly Control _view;
+    private RenderTargetBitmap _bitmap;
     private readonly DispatcherTimer _timer;
     private readonly Action<byte[], int, int> _submitFrame;
-    private readonly int _width;
-    private readonly int _height;
-    private readonly byte[] _frame;
-    private readonly byte[] _previousFrame;
+    private int _width;
+    private int _height;
+    private byte[] _frame;
+    private byte[] _previousFrame;
     private bool _hasPreviousFrame;
     private bool _visible;
     private bool _disposed;
@@ -65,11 +72,15 @@ internal sealed class VrPanelHost : IDisposable
     public VrPanelHost(Control view, int width, int height, Action<byte[], int, int> submitFrame)
     {
         _submitFrame = submitFrame;
+        _view = view;
         _width = width;
         _height = height;
         _frame = new byte[width * height * 4];
         _previousFrame = new byte[width * height * 4];
-        _root = new EmbeddableControlRoot(new OffscreenPanelImpl { ClientSize = new Size(width, height) })
+        view.Width = width;
+        view.Height = height;
+        _surface = new OffscreenPanelImpl { ClientSize = new Size(width, height) };
+        _root = new EmbeddableControlRoot(_surface)
         {
             Content = view,
             // Top levels get an opaque theme background and a white fallback for windows without
@@ -87,6 +98,23 @@ internal sealed class VrPanelHost : IDisposable
 
     /// <summary>Raised when the laser releases the drag handle.</summary>
     public event EventHandler? DragEnded;
+
+    /// <summary>Changes the panel size; the next frame is rendered and submitted at the new size.</summary>
+    public void Resize(int width, int height)
+    {
+        if (_disposed || (width == _width && height == _height)) return;
+        _width = width;
+        _height = height;
+        _frame = new byte[width * height * 4];
+        _previousFrame = new byte[width * height * 4];
+        _hasPreviousFrame = false;
+        _view.Width = width;
+        _view.Height = height;
+        _surface.ClientSize = new Size(width, height);
+        _bitmap.Dispose();
+        _bitmap = new RenderTargetBitmap(new PixelSize(width, height), new Vector(96, 96));
+        if (_visible) RenderFrame();
+    }
 
     /// <summary>Starts or stops rendering. Nothing is rendered while the panel is not visible.</summary>
     public void SetVisible(bool visible)

@@ -3,12 +3,13 @@
              xmlns:vm="using:IterVC.Desktop.ViewModels"
              x:Class="IterVC.Desktop.Views.Vr.WristMenuView"
              x:DataType="vm:WristMenuViewModel"
-             Width="800" Height="320"
+             Width="432" Height="320"
              FontFamily="Segoe UI, Arial"
              Background="Transparent">
 	<!--
-		Long wrist menu (about 18 cm along the forearm) attached to a controller: a drag handle, four icon
-		buttons for the actions used mid-game and the audio applications to include in the mix. The outer
+		Wrist menu attached to a controller: a drag handle, four icon buttons for the actions used mid-game
+		and two side buttons that unfold the audio applications or the mix next to them (the host widens the
+		panel from 432 to 800 px, about 10 to 18 cm, keeping the handle in place). The outer
 		ring turns green while routing. Same interaction rules as any in-headset view: no popups, no text
 		input, hover and pressed states applied by the host, which also turns presses on the drag handle
 		(class drag-handle) into a move.
@@ -94,11 +95,13 @@
 		</Style>
 		<Style Selector="Button.chip">
 			<Setter Property="Height" Value="62" />
-			<Setter Property="Width" Value="178" />
+			<Setter Property="MinWidth" Value="96" />
+			<Setter Property="MaxWidth" Value="330" />
 			<Setter Property="Margin" Value="0,0,8,8" />
 			<Setter Property="CornerRadius" Value="31" />
-			<Setter Property="Padding" Value="18,0" />
-			<Setter Property="HorizontalContentAlignment" Value="Left" />
+			<Setter Property="Padding" Value="20,0" />
+			<Setter Property="HorizontalAlignment" Value="Left" />
+			<Setter Property="HorizontalContentAlignment" Value="Center" />
 		</Style>
 		<Style Selector="Button.chip TextBlock">
 			<Setter Property="FontSize" Value="21" />
@@ -155,7 +158,7 @@
 	<Border Classes="watch-face" Classes.routing="{Binding IsRouting}"
 	        CornerRadius="48" BorderThickness="5" Padding="14"
 	        Background="{DynamicResource AppBackgroundBrush}">
-		<Grid ColumnDefinitions="48,12,256,12,*,10,56">
+		<Grid ColumnDefinitions="48,12,256,12,*,Auto,56">
 			<!-- Drag handle: press and move the pointing hand to reposition the menu. -->
 			<Border Classes="drag-handle">
 				<PathIcon Data="{StaticResource DragIcon}" Width="30" Height="30"
@@ -220,7 +223,7 @@
 							<DataTemplate x:DataType="vm:AppAudioItemViewModel">
 								<Button Classes="watch chip" Classes.active="{Binding IsIncludedInMix}"
 								        Command="{Binding ToggleInclusionCommand}">
-									<TextBlock Text="{Binding DisplayName}" MaxWidth="142" />
+									<TextBlock Text="{Binding DisplayName}" MaxWidth="290" />
 								</Button>
 							</DataTemplate>
 						</ItemsControl.ItemTemplate>
@@ -267,7 +270,9 @@
 				</Grid>
 			</Grid>
 
-			<!-- Side buttons: switch the right side between the applications and the mix. -->
+			<Border Grid.Column="5" Width="10" IsVisible="{Binding IsExpanded}" />
+
+			<!-- Side buttons: unfold the applications or the mix next to the actions; tap again to fold. -->
 			<Grid Grid.Column="6" RowDefinitions="*,10,*">
 				<Button Classes="watch side" Classes.active="{Binding ShowApplications}"
 				        Command="{Binding ShowApplicationsPageCommand}">

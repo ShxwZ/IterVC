@@ -323,10 +323,31 @@ public sealed class SteamVrIntegrationTests
         // Pointing down but 50 cm to the side.
         var aside = new float[] { 1, 0, 0, 0.5f, 0, 0, 1, 1.4f, 0, -1, 0, -0.3f };
 
-        Assert.IsTrue(WristMenuGeometry.IsPointedAt(aiming, menu, margin: 0.03f));
-        Assert.IsFalse(WristMenuGeometry.IsPointedAt(playing, menu, margin: 0.03f), "The game keeps the controllers.");
-        Assert.IsFalse(WristMenuGeometry.IsPointedAt(aside, menu, margin: 0.03f));
-        Assert.IsTrue(WristMenuGeometry.IsPointedAt(aside, menu, margin: 0.5f), "A larger margin keeps it interactive.");
+        Assert.IsTrue(WristMenuGeometry.IsPointedAt(aiming, menu, 0.03f, 0.18f, 0.072f));
+        Assert.IsFalse(WristMenuGeometry.IsPointedAt(playing, menu, 0.03f, 0.18f, 0.072f), "The game keeps the controllers.");
+        Assert.IsFalse(WristMenuGeometry.IsPointedAt(aside, menu, 0.03f, 0.18f, 0.072f));
+        Assert.IsTrue(WristMenuGeometry.IsPointedAt(aside, menu, 0.5f, 0.18f, 0.072f), "A larger margin keeps it interactive.");
+    }
+
+    [TestMethod]
+    public void Expanding_KeepsTheDragHandleEdgeInPlace()
+    {
+        var local = WristMenuGeometry.LocalTransform(SteamVrHand.Left);
+        const int collapsed = 432, expanded = 800;
+
+        Vector3 LeftEdge(int width)
+        {
+            var effective = WristMenuGeometry.Multiply(local,
+                WristMenuGeometry.TranslationX(WristMenuGeometry.AnchorOffset(width, collapsed)));
+            return WristMenuGeometry.TransformPoint(effective,
+                new Vector3(-width / 2f * WristMenuGeometry.MetersPerPixel, 0, 0));
+        }
+
+        var before = LeftEdge(collapsed);
+        var after = LeftEdge(expanded);
+        Assert.AreEqual(0f, Vector3.Distance(before, after), 1e-5f);
+        Assert.AreEqual(0.18f, expanded * WristMenuGeometry.MetersPerPixel, 1e-5f, "18 cm when expanded.");
+        Assert.AreEqual(0f, WristMenuGeometry.AnchorOffset(collapsed, collapsed));
     }
 
     private static async Task WaitForAsync(Func<bool> condition)

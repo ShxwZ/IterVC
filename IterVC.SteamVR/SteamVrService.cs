@@ -59,7 +59,11 @@ public sealed class SteamVrService : ISteamVrService
     // Wrist menu state, confined to the worker thread.
     private uint _wristDevice = OpenVR.k_unTrackedDeviceIndexInvalid;
     private SteamVrHand _wristHand = SteamVrHand.Left;
+    // Placement of the collapsed menu; wider frames shift it so the drag handle edge stays put.
     private float[] _wristLocalTransform = WristMenuGeometry.LocalTransform(SteamVrHand.Left);
+    private int _wristFrameWidth;
+    private int _wristFrameHeight;
+    private int _wristCollapsedWidth = 432;
     private readonly WristMenuVisibility _wristVisibility = new();
     private DateTime _wristPointerActiveUntilUtc = DateTime.MinValue;
     private DateTime _nextWristDiagnosticUtc = DateTime.MinValue;
@@ -380,7 +384,10 @@ public sealed class SteamVrService : ISteamVrService
         }
 
         _wrist.Handle = handle;
-        overlay.SetOverlayWidthInMeters(handle, WristMenuGeometry.WidthInMeters);
+        _wristCollapsedWidth = configuration.PanelWidth;
+        _wristFrameWidth = configuration.PanelWidth;
+        _wristFrameHeight = configuration.PanelHeight;
+        overlay.SetOverlayWidthInMeters(handle, WristMenuGeometry.MetersPerPixel * _wristFrameWidth);
         overlay.SetOverlayInputMethod(handle, VROverlayInputMethod.Mouse);
         // Laser input is only enabled while the other hand aims at the menu (see UpdateInteractivity),
         // because an interactive overlay takes the controllers away from the game.
@@ -408,7 +415,26 @@ public sealed class SteamVrService : ISteamVrService
             ? configuration.WristMenuPlacement!.ToArray()
             : WristMenuGeometry.LocalTransform(_wristHand);
         _wristDevice = OpenVR.k_unTrackedDeviceIndexInvalid; // Re-attach on the next update.
-        SetMouseScale(_wrist.Handle, configuration.PanelWidth, configuration.PanelHeight);
+        _wristCollapsedWidth = configuration.PanelWidth;
+        SetMouseScale(_wrist.Handle, _wristFrameWidth, _wristFrameHeight);
+    }
+
+    /// <summary>Menu transform relative to its controller, including the shift for a widened panel.</summary>
+    private float[] EffectiveWristTransform() => WristMenuGeometry.Multiply(_wristLocalTransform,
+        WristMenuGeometry.TranslationX(WristMenuGeometry.AnchorOffset(_wristFrameWidth, _wristCollapsedWidth)));
+
+    /// <summary>
+    /// The menu grows and shrinks with its content: keep the same pixel scale, match the laser mapping to
+    /// the new size and re-attach it so the drag handle edge does not move.
+    /// </summary>
+    private void ApplyWristFrameSize(int width, int height)
+    {
+        if (width == _wristFrameWidth && height == _wristFrameHeight) return;
+        _wristFrameWidth = width;
+        _wristFrameHeight = height;
+        OpenVR.Overlay.SetOverlayWidthInMeters(_wrist.Handle, WristMenuGeometry.MetersPerPixel * width);
+        SetMouseScale(_wrist.Handle, width, height);
+        if (!_dragging) _wristDevice = OpenVR.k_unTrackedDeviceIndexInvalid; // Re-attach with the new offset.
     }
 
     private static bool SamePlacement(IReadOnlyList<float>? a, IReadOnlyList<float>? b) =>
@@ -475,7 +501,7 @@ public sealed class SteamVrService : ISteamVrService
         }
 
         if (_wrist.Handle != 0)
-            PumpOverlayEvents(_wrist, _applied?.PanelWidth ?? 800, _applied?.PanelHeight ?? 320);
+            PumpOverlayEvents(_wrist, _wristFrameWidth, _wristFrameHeight);
 
         return true;
     }
@@ -526,7 +552,7 @@ public sealed class SteamVrService : ISteamVrService
         var overlay = OpenVR.Overlay;
         if (device != _wristDevice)
         {
-            var transform = ToHmdMatrix(_wristLocalTransform);
+            var transform = ToHmdMatrix(EffectiveWristTransform());
             var attachError = overlay.SetOverlayTransformTrackedDeviceRelative(_wrist.Handle, device, ref transform);
             _wristDevice = device;
             _logger.LogInformation("Wrist menu attached to the {Hand} controller (device {Device}, {Result})",
@@ -550,7 +576,7 @@ public sealed class SteamVrService : ISteamVrService
         }
 
         var headMatrix = FromHmdMatrix(head.mDeviceToAbsoluteTracking);
-        var (menuPosition, menuNormal) = WristMenuGeometry.MenuPose(controllerMatrix, _wristLocalTransform);
+        var (menuPosition, menuNormal) = WristMenuGeometry.MenuPose(controllerMatrix, EffectiveWristTransform());
         var headPosition = WristMenuGeometry.TransformPoint(headMatrix, Vector3.Zero);
         var headForward = Vector3.Normalize(WristMenuGeometry.TransformDirection(headMatrix, -Vector3.UnitZ));
         var visible = _wristVisibility.Update(menuPosition, menuNormal, headPosition, headForward,
@@ -637,7 +663,7 @@ public sealed class SteamVrService : ISteamVrService
         _dragPointerDevice = pointerDevice;
         _dragStartedUtc = DateTime.UtcNow;
         _dragPointerStart = FromHmdMatrix(_poses[pointerDevice].mDeviceToAbsoluteTracking);
-        _dragMenuStart = WristMenuGeometry.Multiply(wristMatrix, _wristLocalTransform);
+        _dragMenuStart = WristMenuGeometry.Multiply(wristMatrix, EffectiveWristTransform());
         _dragMenuNow = _dragMenuStart;
         _logger.LogInformation("Wrist menu drag started");
     }
@@ -645,8 +671,10 @@ public sealed class SteamVrService : ISteamVrService
     private void FinishDrag(CVROverlay overlay, uint wristDevice, float[] wristMatrix)
     {
         _dragging = false;
-        _wristLocalTransform = WristMenuGeometry.RelativeTo(wristMatrix, _dragMenuNow);
-        var transform = ToHmdMatrix(_wristLocalTransform);
+        // Store the collapsed placement: undo the shift of the current (maybe widened) panel.
+        _wristLocalTransform = WristMenuGeometry.Multiply(WristMenuGeometry.RelativeTo(wristMatrix, _dragMenuNow),
+            WristMenuGeometry.TranslationX(-WristMenuGeometry.AnchorOffset(_wristFrameWidth, _wristCollapsedWidth)));
+        var transform = ToHmdMatrix(EffectiveWristTransform());
         overlay.SetOverlayTransformTrackedDeviceRelative(_wrist.Handle, wristDevice, ref transform);
         _logger.LogInformation("Wrist menu moved to a new spot on the {Hand} controller", _wristHand);
         Raise(PanelPlacementChanged, (IReadOnlyList<float>)_wristLocalTransform.ToArray());
@@ -684,8 +712,10 @@ public sealed class SteamVrService : ISteamVrService
                 {
                     interactive = WristMenuGeometry.IsPointedAt(
                         FromHmdMatrix(_poses[pointer].mDeviceToAbsoluteTracking),
-                        WristMenuGeometry.Multiply(wristMatrix, _wristLocalTransform),
-                        _wristInteractive ? InteractivePointingMargin : PointingMargin);
+                        WristMenuGeometry.Multiply(wristMatrix, EffectiveWristTransform()),
+                        _wristInteractive ? InteractivePointingMargin : PointingMargin,
+                        WristMenuGeometry.MetersPerPixel * _wristFrameWidth,
+                        WristMenuGeometry.MetersPerPixel * _wristFrameHeight);
                 }
             }
         }
@@ -756,6 +786,7 @@ public sealed class SteamVrService : ISteamVrService
             if (!surface.TakePending(out width, out height)) return;
         }
 
+        ApplyWristFrameSize(width, height);
         var frame = surface.UploadFrame.AsSpan(0, width * height * 4);
         if (surface.Uploader is null && !surface.UploaderFailed)
         {

@@ -6,6 +6,14 @@ using IterVC.Desktop.Services;
 
 namespace IterVC.Desktop.ViewModels;
 
+/// <summary>What the wrist menu shows next to its action buttons.</summary>
+public enum WristMenuPage
+{
+    None,
+    Applications,
+    Mix
+}
+
 /// <summary>
 /// State and commands of the SteamVR wrist menu. It only reuses the existing view models: every action
 /// goes through the same code paths as the desktop window and the global hotkeys.
@@ -43,12 +51,16 @@ public sealed partial class WristMenuViewModel : ViewModelBase, IDisposable
     public bool HasApps => Applications.RunningApps.Count > 0;
     public string ActiveProfileName => Audio.Profiles.SelectedProfile?.Name ?? Texts.NoActiveProfile;
 
-    /// <summary>Whether the right side shows the mix gains instead of the applications.</summary>
+    /// <summary>What the menu shows next to the actions; it starts collapsed to stay small.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowApplications))]
-    private bool _showMix;
+    [NotifyPropertyChangedFor(nameof(ShowMix))]
+    [NotifyPropertyChangedFor(nameof(IsExpanded))]
+    private WristMenuPage _page = WristMenuPage.None;
 
-    public bool ShowApplications => !ShowMix;
+    public bool ShowApplications => Page == WristMenuPage.Applications;
+    public bool ShowMix => Page == WristMenuPage.Mix;
+    public bool IsExpanded => Page != WristMenuPage.None;
 
     public float AppsGainMinimumDb => AudioRoutingViewModel.AppsGainMinimumDb;
     public float AppsGainMaximumDb => AudioRoutingViewModel.AppsGainMaximumDb;
@@ -72,11 +84,14 @@ public sealed partial class WristMenuViewModel : ViewModelBase, IDisposable
     public string AppsGainText => $"{Audio.AppsVolume:P0}";
     public string MicrophoneGainText => $"{Audio.Microphone.Boost:0.0}×";
 
+    /// <summary>Opens the applications next to the actions, or folds them away if they are already open.</summary>
     [RelayCommand]
-    private void ShowApplicationsPage() => ShowMix = false;
+    private void ShowApplicationsPage() =>
+        Page = Page == WristMenuPage.Applications ? WristMenuPage.None : WristMenuPage.Applications;
 
+    /// <summary>Opens the mix next to the actions, or folds it away if it is already open.</summary>
     [RelayCommand]
-    private void ShowMixPage() => ShowMix = true;
+    private void ShowMixPage() => Page = Page == WristMenuPage.Mix ? WristMenuPage.None : WristMenuPage.Mix;
 
     [RelayCommand]
     private void AppsGainDown() => AppsGainDb -= GainStepDb;
