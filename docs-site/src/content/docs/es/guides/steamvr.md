@@ -5,7 +5,7 @@ description: Controle IterVC desde SteamVR y cambie de perfil de dispositivos au
 
 La integración con SteamVR es opcional y está **desactivada de forma predeterminada**. Mientras está desactivada, IterVC no sondea nada y no carga la biblioteca de OpenVR. IterVC nunca inicia SteamVR por su cuenta: solo reacciona cuando SteamVR ya está abierto.
 
-Abra la pestaña **SteamVR** y active **Activar la integración con SteamVR**. La línea de estado indica si IterVC está esperando a SteamVR o conectado a él.
+Active **Activar la integración con SteamVR** en la pestaña **Configuración**. Entonces aparece la pestaña **SteamVR**; su línea de estado indica si IterVC está esperando a SteamVR o conectado a él.
 
 ## Iniciar IterVC con SteamVR
 
@@ -30,9 +30,11 @@ Elija **No cambiar los dispositivos** para no usar esta automatización.
 
 ## Menú en la muñeca
 
-**Menú en la muñeca** (activado por defecto) coloca un reloj pequeño de IterVC, de unos 7 cm, sobre el dorso de una muñeca. Aparece al levantar el antebrazo y mirarlo como para ver la hora, y se oculta al apartar la vista. Púlselo con el láser de la otra mano; mientras el láser está encima, no se oculta.
+**Menú en la muñeca** (activado por defecto) coloca una barra de IterVC, de unos 18 cm, a lo largo del dorso de un antebrazo. Aparece al levantar el antebrazo y mirarlo como para ver la hora, y se oculta al apartar la vista. Púlselo con el láser de la otra mano; mientras el láser está encima, no se oculta.
 
-Tiene cuatro botones: micro, ruteo, silencio de las aplicaciones y el perfil activo, que pasa al siguiente perfil de dispositivos. El anillo exterior se pone verde mientras IterVC está ruteando. Elija la mano con **Mano izquierda** / **Mano derecha**.
+Tiene cuatro botones (micro, ruteo, silencio de las aplicaciones y el perfil activo, que pasa al siguiente perfil de dispositivos) y las aplicaciones con sonido: pulse una para añadirla a la mezcla o quitarla. El anillo exterior se pone verde mientras IterVC está ruteando. Elija la mano con **Mano izquierda** / **Mano derecha**.
+
+Para moverlo, apunte al asa de su extremo izquierdo, mantenga pulsado el gatillo y mueva la mano; suelte el gatillo para dejarlo. La nueva posición sigue unida a ese mando y se recuerda. **Restablecer posición** lo devuelve al antebrazo; cambiar de mano también lo restablece.
 
 Para ver la ventana completa de IterVC en VR, use la vista de escritorio de SteamVR; la ventana no debe estar oculta en la bandeja del sistema.
 

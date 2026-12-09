@@ -74,11 +74,17 @@ public sealed record SteamVrServiceConfiguration
     /// <summary>Controller hand that carries the wrist menu.</summary>
     public SteamVrHand WristMenuHand { get; init; } = SteamVrHand.Left;
 
+    /// <summary>
+    /// Where the user dragged the menu: a 3x4 row-major transform relative to the carrying controller,
+    /// or null for the default spot on the back of the forearm.
+    /// </summary>
+    public IReadOnlyList<float>? WristMenuPlacement { get; init; }
+
     /// <summary>Wrist menu width in pixels; the frames submitted must use this size.</summary>
-    public int PanelWidth { get; init; } = 400;
+    public int PanelWidth { get; init; } = 800;
 
     /// <summary>Wrist menu height in pixels; the frames submitted must use this size.</summary>
-    public int PanelHeight { get; init; } = 400;
+    public int PanelHeight { get; init; } = 320;
 
     /// <summary>Read the IterVC controller actions through SteamVR Input.</summary>
     public bool ControllerActions { get; init; }

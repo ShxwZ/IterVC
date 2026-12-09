@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using IterVC.Core.Interfaces;
 using IterVC.Core.Localization;
 using IterVC.Core.Settings;
@@ -72,6 +73,28 @@ public sealed partial class SteamVrSettingsViewModel : ViewModelBase
     }
 
     public SteamVrHand WristMenuHand => IsWristMenuOnLeftHand ? SteamVrHand.Left : SteamVrHand.Right;
+
+    /// <summary>Where the user dragged the wrist menu, or null for the default spot.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ResetWristMenuPlacementCommand))]
+    private IReadOnlyList<float>? _wristMenuPlacement;
+
+    /// <summary>Remembers the spot the user dragged the wrist menu to.</summary>
+    internal void SetWristMenuPlacement(IReadOnlyList<float> placement)
+    {
+        var copy = placement.ToList();
+        WristMenuPlacement = copy;
+        Persist(settings => settings.SteamVrWristMenuPlacement = copy, affectsService: true);
+    }
+
+    [RelayCommand(CanExecute = nameof(CanResetWristMenuPlacement))]
+    private void ResetWristMenuPlacement()
+    {
+        WristMenuPlacement = null;
+        Persist(settings => settings.SteamVrWristMenuPlacement = null, affectsService: true);
+    }
+
+    private bool CanResetWristMenuPlacement() => WristMenuPlacement is not null;
     public bool IsConnected => ConnectionState == SteamVrConnectionState.Connected;
 
     /// <summary>Raised after a setting that changes what the SteamVR service must do.</summary>
@@ -86,6 +109,7 @@ public sealed partial class SteamVrSettingsViewModel : ViewModelBase
             StartWithSteamVr = settings.StartWithSteamVr;
             WristMenuEnabled = settings.SteamVrWristMenuEnabled;
             IsWristMenuOnLeftHand = settings.SteamVrWristMenuHand == SteamVrHand.Left;
+            WristMenuPlacement = settings.SteamVrWristMenuPlacement is { Count: 12 } placement ? placement.ToList() : null;
             ControllerActionsEnabled = settings.SteamVrControllerActionsEnabled;
             HapticsEnabled = settings.SteamVrHapticsEnabled;
             RestoreAfterSession = settings.RestoreDevicesAfterSteamVr;
@@ -111,9 +135,17 @@ public sealed partial class SteamVrSettingsViewModel : ViewModelBase
     partial void OnWristMenuEnabledChanged(bool value) =>
         Persist(settings => settings.SteamVrWristMenuEnabled = value, affectsService: true);
 
-    partial void OnIsWristMenuOnLeftHandChanged(bool value) =>
-        Persist(settings => settings.SteamVrWristMenuHand = value ? SteamVrHand.Left : SteamVrHand.Right,
-            affectsService: true);
+    partial void OnIsWristMenuOnLeftHandChanged(bool value)
+    {
+        if (_hydrating) return;
+        // A dragged position belongs to the hand it was set on; the other hand starts at the default spot.
+        WristMenuPlacement = null;
+        Persist(settings =>
+        {
+            settings.SteamVrWristMenuHand = value ? SteamVrHand.Left : SteamVrHand.Right;
+            settings.SteamVrWristMenuPlacement = null;
+        }, affectsService: true);
+    }
 
     partial void OnControllerActionsEnabledChanged(bool value) =>
         Persist(settings => settings.SteamVrControllerActionsEnabled = value, affectsService: true);

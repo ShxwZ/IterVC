@@ -27,8 +27,8 @@ public sealed class SteamVrTexts : ObservableObject
     public string TabTitle => "SteamVR";
     public string Enable => Pick("Activar la integración con SteamVR", "Enable the SteamVR integration");
     public string EnableHelp => Pick(
-        "IterVC detecta cuándo SteamVR está abierto. Nunca lo inicia por su cuenta y, si esta opción está desactivada, no hace nada.",
-        "IterVC detects when SteamVR is running. It never starts SteamVR itself and does nothing while this is off.");
+        "Muestra la pestaña SteamVR: menú en la muñeca, perfil para VR y mandos. IterVC nunca inicia SteamVR por su cuenta y, con esta opción desactivada, no hace nada.",
+        "Shows the SteamVR tab: wrist menu, VR profile and controllers. IterVC never starts SteamVR itself and does nothing while this is off.");
     public string StatusLabel => Pick("Estado", "Status");
     public string SessionTitle => Pick("SESIÓN", "SESSION");
     public string StartWithSteamVr => Pick("Iniciar IterVC al abrir SteamVR", "Start IterVC when SteamVR starts");
@@ -38,10 +38,11 @@ public sealed class SteamVrTexts : ObservableObject
     public string PanelTitle => Pick("EN VR", "IN VR");
     public string WristMenu => Pick("Menú en la muñeca", "Wrist menu");
     public string WristMenuHelp => Pick(
-        "Un reloj que aparece al mirarte la muñeca: micro, ruteo, apps y cambio de perfil. Púlsalo con el láser de la otra mano.",
-        "A watch that shows up when you look at your wrist: mic, routing, apps and profile switching. Click it with the other hand's laser.");
+        "Aparece al mirarte el antebrazo: micro, ruteo, perfil y qué apps entran en la mezcla. Púlsalo con el láser de la otra mano; arrastra el asa para moverlo.",
+        "Shows up when you look at your forearm: mic, routing, profile and which apps go into the mix. Click it with the other hand's laser; drag the handle to move it.");
     public string WristLeft => Pick("Mano izquierda", "Left hand");
     public string WristRight => Pick("Mano derecha", "Right hand");
+    public string WristResetPosition => Pick("Restablecer posición", "Reset position");
     public string ControllersTitle => Pick("MANDOS", "CONTROLLERS");
     public string ControllerActions => Pick("Acciones para los mandos", "Controller actions");
     public string ControllerActionsHelp => Pick(
@@ -95,4 +96,6 @@ public sealed class SteamVrTexts : ObservableObject
     public string WristRouting => Pick("Ruteo", "Routing");
     public string WristApplications => Pick("Apps", "Apps");
     public string NoActiveProfile => Pick("Perfil", "Profile");
+    public string WristAppsTitle => Pick("APPS EN LA MEZCLA", "APPS IN THE MIX");
+    public string WristNoApps => Pick("No hay apps con sonido", "No apps playing audio");
 }

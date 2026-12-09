@@ -55,6 +55,7 @@ internal sealed class SteamVrCoordinator : IDisposable
         _service.PointerInput += OnPointerInput;
         _service.ActionTriggered += OnActionTriggered;
         _service.ManifestRegistrationChanged += OnManifestRegistrationChanged;
+        _service.PanelPlacementChanged += OnPanelPlacementChanged;
 
         _settingsViewModel.ConnectionState = _service.State;
         // With the integration off, a selection left by an interrupted session is restored right away.
@@ -80,6 +81,7 @@ internal sealed class SteamVrCoordinator : IDisposable
         _service.PointerInput -= OnPointerInput;
         _service.ActionTriggered -= OnActionTriggered;
         _service.ManifestRegistrationChanged -= OnManifestRegistrationChanged;
+        _service.PanelPlacementChanged -= OnPanelPlacementChanged;
         DisposeWristPanel();
         _deviceHost.Dispose();
     }
@@ -97,6 +99,7 @@ internal sealed class SteamVrCoordinator : IDisposable
             AutoLaunch = enabled && _settingsViewModel.StartWithSteamVr,
             WristMenu = enabled && _settingsViewModel.WristMenuEnabled,
             WristMenuHand = _settingsViewModel.WristMenuHand,
+            WristMenuPlacement = _settingsViewModel.WristMenuPlacement,
             ControllerActions = enabled && _settingsViewModel.ControllerActionsEnabled,
             PanelWidth = VrPanelHost.WristWidth,
             PanelHeight = VrPanelHost.WristHeight
@@ -152,6 +155,13 @@ internal sealed class SteamVrCoordinator : IDisposable
     private void OnPointerInput(object? sender, SteamVrPointerEvent pointer) =>
         Post(() => _wristPanel?.HandlePointer(pointer));
 
+    private void OnPanelPlacementChanged(object? sender, IReadOnlyList<float> placement) => Post(() =>
+    {
+        // The drag may end with the trigger released off the menu, so the panel never saw the button-up.
+        _wristPanel?.CancelDrag();
+        _settingsViewModel.SetWristMenuPlacement(placement);
+    });
+
     private void OnActionTriggered(object? sender, SteamVrAction action) => Post(() =>
     {
         if (!_settingsViewModel.IsEnabled || !_settingsViewModel.ControllerActionsEnabled) return;
@@ -202,6 +212,8 @@ internal sealed class SteamVrCoordinator : IDisposable
             _wristPanel = new VrPanelHost(new WristMenuView { DataContext = _wristViewModel },
                 VrPanelHost.WristWidth, VrPanelHost.WristHeight,
                 (frame, width, height) => _service.SubmitPanelFrame(frame, width, height));
+            _wristPanel.DragStarted += (_, _) => _service.BeginPanelDrag();
+            _wristPanel.DragEnded += (_, _) => _service.EndPanelDrag();
         }
         catch (Exception exception)
         {

@@ -193,6 +193,9 @@ public sealed class AppSettings
     /// <summary>Controller hand that carries the wrist menu.</summary>
     public SteamVrHand SteamVrWristMenuHand { get; set; } = SteamVrHand.Left;
 
+    /// <summary>Wrist menu position after the user dragged it (3x4 transform relative to the controller), or null.</summary>
+    public List<float>? SteamVrWristMenuPlacement { get; set; }
+
     /// <summary>Expose IterVC actions to SteamVR controller bindings.</summary>
     public bool SteamVrControllerActionsEnabled { get; set; } = true;
 

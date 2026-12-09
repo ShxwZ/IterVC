@@ -24,12 +24,13 @@ namespace IterVC.Desktop.Services.SteamVr;
 /// </summary>
 internal sealed class VrPanelHost : IDisposable
 {
-    public const int WristWidth = 400;
-    public const int WristHeight = 400;
+    public const int WristWidth = 800;
+    public const int WristHeight = 320;
     private static readonly TimeSpan FrameInterval = TimeSpan.FromMilliseconds(66);
     private const double ScrollStep = 60;
     private const string HoverClass = "vr-hover";
     private const string PressedClass = "vr-pressed";
+    private const string DragHandleClass = "drag-handle";
 
     private readonly EmbeddableControlRoot _root;
     private readonly RenderTargetBitmap _bitmap;
@@ -42,8 +43,9 @@ internal sealed class VrPanelHost : IDisposable
     private bool _hasPreviousFrame;
     private bool _visible;
     private bool _disposed;
-    private Button? _hovered;
-    private Button? _pressed;
+    private Control? _hovered;
+    private Control? _pressed;
+    private bool _dragging;
     private Point _lastPointer = new(-1, -1);
 
     public VrPanelHost(Control view, int width, int height, Action<byte[], int, int> submitFrame)
@@ -61,6 +63,12 @@ internal sealed class VrPanelHost : IDisposable
         _bitmap = new RenderTargetBitmap(new PixelSize(width, height), new Vector(96, 96));
         _timer = new DispatcherTimer(FrameInterval, DispatcherPriority.Render, (_, _) => RenderFrame());
     }
+
+    /// <summary>Raised when the laser presses the drag handle (an element with the drag-handle class).</summary>
+    public event EventHandler? DragStarted;
+
+    /// <summary>Raised when the laser releases the drag handle.</summary>
+    public event EventHandler? DragEnded;
 
     /// <summary>Starts or stops rendering. Nothing is rendered while the panel is not visible.</summary>
     public void SetVisible(bool visible)
@@ -87,21 +95,33 @@ internal sealed class VrPanelHost : IDisposable
         {
             case SteamVrPointerKind.Move:
                 _lastPointer = new Point(pointer.X, pointer.Y);
-                SetHovered(FindButton(_lastPointer));
+                if (!_dragging) SetHovered(FindTarget(_lastPointer));
                 break;
             case SteamVrPointerKind.Down:
                 _lastPointer = new Point(pointer.X, pointer.Y);
-                SetPressed(FindButton(_lastPointer));
+                var pressedTarget = FindTarget(_lastPointer);
+                SetPressed(pressedTarget);
+                if (pressedTarget is not null && IsDragHandle(pressedTarget))
+                {
+                    _dragging = true;
+                    DragStarted?.Invoke(this, EventArgs.Empty);
+                }
                 break;
             case SteamVrPointerKind.Up:
                 _lastPointer = new Point(pointer.X, pointer.Y);
-                var target = FindButton(_lastPointer);
                 var pressed = _pressed;
                 SetPressed(null);
-                if (pressed is not null && ReferenceEquals(pressed, target)) Invoke(pressed);
+                if (_dragging)
+                {
+                    EndDrag();
+                    break;
+                }
+
+                if (pressed is Button button && ReferenceEquals(button, FindTarget(_lastPointer))) Invoke(button);
                 break;
             case SteamVrPointerKind.Leave:
-                ClearPointerState();
+                // The laser often leaves the menu while dragging it; the drag ends when the trigger is released.
+                if (!_dragging) ClearPointerState();
                 break;
             case SteamVrPointerKind.Scroll:
                 Scroll(pointer.ScrollDelta);
@@ -147,12 +167,34 @@ internal sealed class VrPanelHost : IDisposable
         _submitFrame(_frame, _width, _height);
     }
 
-    private Button? FindButton(Point point)
+    /// <summary>Called when the drag ends without a button-up on the menu (trigger released elsewhere).</summary>
+    public void CancelDrag()
     {
-        var visual = HitTest(_root, point);
-        var button = visual as Button ?? visual?.FindAncestorOfType<Button>();
-        return button is { IsEffectivelyEnabled: true } ? button : null;
+        if (!_dragging) return;
+        _dragging = false;
+        SetPressed(null);
+        if (_visible) RenderFrame();
     }
+
+    private void EndDrag()
+    {
+        _dragging = false;
+        DragEnded?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>The enabled button or drag handle under the point, if any.</summary>
+    private Control? FindTarget(Point point)
+    {
+        for (var visual = HitTest(_root, point); visual is not null; visual = visual.GetVisualParent())
+        {
+            if (visual is Control control && IsDragHandle(control)) return control;
+            if (visual is Button button) return button.IsEffectivelyEnabled ? button : null;
+        }
+
+        return null;
+    }
+
+    private static bool IsDragHandle(Control control) => control.Classes.Contains(DragHandleClass);
 
     /// <summary>
     /// Returns the deepest visible, hit-testable visual under the point. Only children whose bounds contain
@@ -189,7 +231,7 @@ internal sealed class VrPanelHost : IDisposable
         viewer.Offset = new Vector(viewer.Offset.X, y);
     }
 
-    private void SetHovered(Button? button)
+    private void SetHovered(Control? button)
     {
         if (ReferenceEquals(_hovered, button)) return;
         _hovered?.Classes.Remove(HoverClass);
@@ -197,7 +239,7 @@ internal sealed class VrPanelHost : IDisposable
         _hovered?.Classes.Add(HoverClass);
     }
 
-    private void SetPressed(Button? button)
+    private void SetPressed(Control? button)
     {
         if (ReferenceEquals(_pressed, button)) return;
         _pressed?.Classes.Remove(PressedClass);
@@ -207,6 +249,7 @@ internal sealed class VrPanelHost : IDisposable
 
     private void ClearPointerState()
     {
+        if (_dragging) EndDrag();
         SetHovered(null);
         SetPressed(null);
         _lastPointer = new Point(-1, -1);

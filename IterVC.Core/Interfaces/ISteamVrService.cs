@@ -33,6 +33,18 @@ public interface ISteamVrService : IDisposable
     /// </summary>
     event EventHandler<bool>? ManifestRegistrationChanged;
 
+    /// <summary>
+    /// Raised when the user finished dragging the wrist menu, with its new placement relative to the
+    /// carrying controller (a 3x4 row-major transform), so the host can remember it.
+    /// </summary>
+    event EventHandler<IReadOnlyList<float>>? PanelPlacementChanged;
+
+    /// <summary>Starts moving the wrist menu with the hand that points at it, until its trigger is released.</summary>
+    void BeginPanelDrag();
+
+    /// <summary>Ends a drag started with <see cref="BeginPanelDrag"/>, if any.</summary>
+    void EndPanelDrag();
+
     /// <summary>Applies a new configuration. Cheap and thread-safe; changes take effect asynchronously.</summary>
     void Configure(SteamVrServiceConfiguration configuration);
 

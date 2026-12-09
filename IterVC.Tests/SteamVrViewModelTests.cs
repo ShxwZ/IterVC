@@ -72,6 +72,33 @@ public sealed class SteamVrViewModelTests
     }
 
     [TestMethod]
+    public void Settings_RememberTheDraggedSpotUntilResetOrTheHandChanges()
+    {
+        var (audio, settings) = CreateAudio();
+        var viewModel = new SteamVrSettingsViewModel(settings, audio.Profiles);
+        viewModel.Hydrate(settings.Current);
+        Assert.IsFalse(viewModel.ResetWristMenuPlacementCommand.CanExecute(null));
+
+        var placement = Enumerable.Range(0, 12).Select(i => (float)i).ToArray();
+        viewModel.SetWristMenuPlacement(placement);
+        CollectionAssert.AreEqual(placement, settings.Current.SteamVrWristMenuPlacement);
+        Assert.IsTrue(viewModel.ResetWristMenuPlacementCommand.CanExecute(null));
+
+        viewModel.ResetWristMenuPlacementCommand.Execute(null);
+        Assert.IsNull(settings.Current.SteamVrWristMenuPlacement);
+        Assert.IsNull(viewModel.WristMenuPlacement);
+
+        viewModel.SetWristMenuPlacement(placement);
+        viewModel.IsWristMenuOnRightHand = true;
+        Assert.IsNull(settings.Current.SteamVrWristMenuPlacement, "A spot belongs to the hand it was set on.");
+
+        var reloaded = new SteamVrSettingsViewModel(settings, audio.Profiles);
+        settings.Current.SteamVrWristMenuPlacement = placement.ToList();
+        reloaded.Hydrate(settings.Current);
+        CollectionAssert.AreEqual(placement, reloaded.WristMenuPlacement!.ToArray());
+    }
+
+    [TestMethod]
     public async Task Profiles_AutomationApplyReportsWhetherEveryDeviceWasAvailable()
     {
         var (audio, _) = CreateAudio();
@@ -120,6 +147,7 @@ public sealed class SteamVrViewModelTests
         }, actions);
 
         Assert.IsTrue(wrist.HasProfiles);
+        Assert.IsFalse(wrist.HasApps);
         Assert.AreEqual("Desk", wrist.ActiveProfileName);
         wrist.NextProfileCommand.Execute(null);
         Assert.AreEqual("vr", audio.Profiles.SelectedProfile?.Id);

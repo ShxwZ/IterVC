@@ -38,6 +38,7 @@ public sealed class SteamVrService : ISteamVrService
     private bool _disposed;
     private int _state = (int)SteamVrConnectionState.Disabled;
     private int _hapticRequested;
+    private int _dragRequest; // 0 none, 1 begin, 2 end
 
     // Session state, confined to the worker thread.
     private bool _connected;
@@ -65,6 +66,14 @@ public sealed class SteamVrService : ISteamVrService
     private float _closestWristFacing = float.MaxValue;
     private (float Facing, float Gaze, float Distance) _closestWristMeasurement;
     private readonly TrackedDevicePose_t[] _poses = new TrackedDevicePose_t[OpenVR.k_unMaxTrackedDeviceCount];
+    private bool _dragging;
+    private uint _dragPointerDevice = OpenVR.k_unTrackedDeviceIndexInvalid;
+    private float[] _dragPointerStart = [];
+    private float[] _dragMenuStart = [];
+    private float[] _dragMenuNow = [];
+    private DateTime _dragStartedUtc;
+    private static readonly TimeSpan DragMinimumDuration = TimeSpan.FromMilliseconds(150);
+    private const int TriggerButton = (int)EVRButtonId.k_EButton_SteamVR_Trigger;
 
     private readonly PanelSurface _wrist = new();
 
@@ -87,6 +96,7 @@ public sealed class SteamVrService : ISteamVrService
     public event EventHandler<SteamVrPointerEvent>? PointerInput;
     public event EventHandler<SteamVrAction>? ActionTriggered;
     public event EventHandler<bool>? ManifestRegistrationChanged;
+    public event EventHandler<IReadOnlyList<float>>? PanelPlacementChanged;
 
     public void Configure(SteamVrServiceConfiguration configuration)
     {
@@ -117,6 +127,18 @@ public sealed class SteamVrService : ISteamVrService
             _wrist.Queue(bgraPixels[..length], width, height);
         }
 
+        Wake();
+    }
+
+    public void BeginPanelDrag()
+    {
+        Interlocked.Exchange(ref _dragRequest, 1);
+        Wake();
+    }
+
+    public void EndPanelDrag()
+    {
+        Interlocked.CompareExchange(ref _dragRequest, 2, 0);
         Wake();
     }
 
@@ -370,14 +392,20 @@ public sealed class SteamVrService : ISteamVrService
     {
         if (previous is not null && previous.WristMenu && previous.WristMenuHand == configuration.WristMenuHand
             && previous.PanelWidth == configuration.PanelWidth
-            && previous.PanelHeight == configuration.PanelHeight)
+            && previous.PanelHeight == configuration.PanelHeight
+            && SamePlacement(previous.WristMenuPlacement, configuration.WristMenuPlacement))
             return;
 
         _wristHand = configuration.WristMenuHand;
-        _wristLocalTransform = WristMenuGeometry.LocalTransform(_wristHand);
+        _wristLocalTransform = WristMenuGeometry.IsValidPlacement(configuration.WristMenuPlacement)
+            ? configuration.WristMenuPlacement!.ToArray()
+            : WristMenuGeometry.LocalTransform(_wristHand);
         _wristDevice = OpenVR.k_unTrackedDeviceIndexInvalid; // Re-attach on the next update.
         SetMouseScale(_wrist.Handle, configuration.PanelWidth, configuration.PanelHeight);
     }
+
+    private static bool SamePlacement(IReadOnlyList<float>? a, IReadOnlyList<float>? b) =>
+        a is null ? b is null : b is not null && a.SequenceEqual(b);
 
     private static void SetMouseScale(ulong handle, int width, int height)
     {
@@ -394,6 +422,7 @@ public sealed class SteamVrService : ISteamVrService
         }
 
         surface.Handle = 0;
+        _dragging = false;
         _wristDevice = OpenVR.k_unTrackedDeviceIndexInvalid;
         _wristVisibility.Reset();
         SetPanelVisible(surface, false);
@@ -439,7 +468,7 @@ public sealed class SteamVrService : ISteamVrService
         }
 
         if (_wrist.Handle != 0)
-            PumpOverlayEvents(_wrist, _applied?.PanelWidth ?? 400, _applied?.PanelHeight ?? 400);
+            PumpOverlayEvents(_wrist, _applied?.PanelWidth ?? 800, _applied?.PanelHeight ?? 320);
 
         return true;
     }
@@ -506,9 +535,11 @@ public sealed class SteamVrService : ISteamVrService
             return;
         }
 
+        var controllerMatrix = FromHmdMatrix(controller.mDeviceToAbsoluteTracking);
+        if (UpdateDrag(system, overlay, device, controllerMatrix)) return;
+
         var headMatrix = FromHmdMatrix(head.mDeviceToAbsoluteTracking);
-        var (menuPosition, menuNormal) = WristMenuGeometry.MenuPose(
-            FromHmdMatrix(controller.mDeviceToAbsoluteTracking), _wristLocalTransform);
+        var (menuPosition, menuNormal) = WristMenuGeometry.MenuPose(controllerMatrix, _wristLocalTransform);
         var headPosition = WristMenuGeometry.TransformPoint(headMatrix, Vector3.Zero);
         var headForward = Vector3.Normalize(WristMenuGeometry.TransformDirection(headMatrix, -Vector3.UnitZ));
         var visible = _wristVisibility.Update(menuPosition, menuNormal, headPosition, headForward,
@@ -551,8 +582,81 @@ public sealed class SteamVrService : ISteamVrService
         _closestWristFacing = float.MaxValue;
     }
 
+    /// <summary>
+    /// Moves the menu with the pointing hand while a drag is active. Returns true while dragging, so the
+    /// visibility rules do not hide the menu mid-move.
+    /// </summary>
+    private bool UpdateDrag(CVRSystem system, CVROverlay overlay, uint wristDevice, float[] wristMatrix)
+    {
+        var request = Interlocked.Exchange(ref _dragRequest, 0);
+        if (request == 1 && !_dragging && _wrist.IsVisible) StartDrag(system, wristDevice, wristMatrix);
+        if (!_dragging) return false;
+
+        var pointer = _dragPointerDevice < _poses.Length ? _poses[_dragPointerDevice] : default;
+        var released = request == 2 || !pointer.bPoseIsValid || !IsTriggerHeld(system, _dragPointerDevice);
+        if (released && DateTime.UtcNow - _dragStartedUtc >= DragMinimumDuration)
+        {
+            FinishDrag(overlay, wristDevice, wristMatrix);
+            return false;
+        }
+
+        if (pointer.bPoseIsValid)
+        {
+            _dragMenuNow = WristMenuGeometry.DraggedMenuPose(
+                FromHmdMatrix(pointer.mDeviceToAbsoluteTracking), _dragPointerStart, _dragMenuStart);
+            var transform = ToHmdMatrix(_dragMenuNow);
+            overlay.SetOverlayTransformAbsolute(_wrist.Handle, ETrackingUniverseOrigin.TrackingUniverseStanding,
+                ref transform);
+        }
+
+        return true;
+    }
+
+    private void StartDrag(CVRSystem system, uint wristDevice, float[] wristMatrix)
+    {
+        // The menu is moved by the other hand: the one holding the laser pointer.
+        var pointerRole = _wristHand == SteamVrHand.Left ? ETrackedControllerRole.RightHand : ETrackedControllerRole.LeftHand;
+        var pointerDevice = system.GetTrackedDeviceIndexForControllerRole(pointerRole);
+        if (pointerDevice == OpenVR.k_unTrackedDeviceIndexInvalid || pointerDevice >= _poses.Length
+            || pointerDevice == wristDevice || !_poses[pointerDevice].bPoseIsValid)
+            return;
+
+        _dragging = true;
+        _dragPointerDevice = pointerDevice;
+        _dragStartedUtc = DateTime.UtcNow;
+        _dragPointerStart = FromHmdMatrix(_poses[pointerDevice].mDeviceToAbsoluteTracking);
+        _dragMenuStart = WristMenuGeometry.Multiply(wristMatrix, _wristLocalTransform);
+        _dragMenuNow = _dragMenuStart;
+        _logger.LogInformation("Wrist menu drag started");
+    }
+
+    private void FinishDrag(CVROverlay overlay, uint wristDevice, float[] wristMatrix)
+    {
+        _dragging = false;
+        _wristLocalTransform = WristMenuGeometry.RelativeTo(wristMatrix, _dragMenuNow);
+        var transform = ToHmdMatrix(_wristLocalTransform);
+        overlay.SetOverlayTransformTrackedDeviceRelative(_wrist.Handle, wristDevice, ref transform);
+        _logger.LogInformation("Wrist menu moved to a new spot on the {Hand} controller", _wristHand);
+        Raise(PanelPlacementChanged, (IReadOnlyList<float>)_wristLocalTransform.ToArray());
+    }
+
+    private bool IsTriggerHeld(CVRSystem system, uint device)
+    {
+        var state = new VRControllerState_t();
+        if (!system.GetControllerState(device, ref state, (uint)Marshal.SizeOf<VRControllerState_t>()))
+            return true; // No legacy state: rely on the panel's button-up event instead.
+        return (state.ulButtonPressed & (1UL << TriggerButton)) != 0;
+    }
+
     private void HideWristMenu()
     {
+        if (_dragging)
+        {
+            // Abandon the move and re-attach the menu to the controller at its previous spot.
+            _dragging = false;
+            _wristDevice = OpenVR.k_unTrackedDeviceIndexInvalid;
+        }
+
         _wristVisibility.Reset();
         if (!_wrist.IsVisible) return;
         OpenVR.Overlay.HideOverlay(_wrist.Handle);

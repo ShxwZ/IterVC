@@ -11,11 +11,11 @@ namespace IterVC.SteamVR;
 /// </summary>
 internal static class WristMenuGeometry
 {
-    /// <summary>Physical width of the menu: a large smartwatch, still easy to hit with a laser pointer.</summary>
-    public const float WidthInMeters = 0.07f;
+    /// <summary>Physical length of the menu along the forearm; its height follows the 5:2 aspect.</summary>
+    public const float WidthInMeters = 0.18f;
 
-    // On the back of the wrist: behind the controller head (towards the forearm), on the outer side of the hand.
-    private const float BackOffset = 0.09f;
+    // Centered along the back of the forearm: the 18 cm menu starts just behind the controller head.
+    private const float BackOffset = 0.15f;
     private const float OuterOffset = 0.035f;
     private const float DownOffset = 0.01f;
 
@@ -53,6 +53,52 @@ internal static class WristMenuGeometry
         m[0] * d.X + m[1] * d.Y + m[2] * d.Z,
         m[4] * d.X + m[5] * d.Y + m[6] * d.Z,
         m[8] * d.X + m[9] * d.Y + m[10] * d.Z);
+
+    /// <summary>Composes two rigid 3x4 transforms: the result applies <paramref name="b"/> first, then <paramref name="a"/>.</summary>
+    public static float[] Multiply(float[] a, float[] b)
+    {
+        var result = new float[12];
+        for (var row = 0; row < 3; row++)
+        {
+            for (var column = 0; column < 4; column++)
+            {
+                var value = a[row * 4] * b[column] + a[row * 4 + 1] * b[4 + column] + a[row * 4 + 2] * b[8 + column];
+                if (column == 3) value += a[row * 4 + 3];
+                result[row * 4 + column] = value;
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>Inverse of a rigid transform (rotation plus translation): transposed rotation, rotated back translation.</summary>
+    public static float[] InverseRigid(float[] m)
+    {
+        float[] inverse =
+        [
+            m[0], m[4], m[8], 0,
+            m[1], m[5], m[9], 0,
+            m[2], m[6], m[10], 0
+        ];
+        for (var row = 0; row < 3; row++)
+            inverse[row * 4 + 3] = -(inverse[row * 4] * m[3] + inverse[row * 4 + 1] * m[7] + inverse[row * 4 + 2] * m[11]);
+        return inverse;
+    }
+
+    /// <summary>
+    /// Where the menu ends up while it is dragged: it keeps the offset it had from the pointing controller
+    /// when the drag started, so it moves and turns rigidly with that hand.
+    /// </summary>
+    public static float[] DraggedMenuPose(float[] pointerNow, float[] pointerAtStart, float[] menuAtStart) =>
+        Multiply(pointerNow, Multiply(InverseRigid(pointerAtStart), menuAtStart));
+
+    /// <summary>Converts a world pose of the menu into a transform relative to the controller that carries it.</summary>
+    public static float[] RelativeTo(float[] controllerToWorld, float[] menuToWorld) =>
+        Multiply(InverseRigid(controllerToWorld), menuToWorld);
+
+    /// <summary>True when a stored placement has the right shape and only finite values.</summary>
+    public static bool IsValidPlacement(IReadOnlyList<float>? placement) =>
+        placement is { Count: 12 } && placement.All(float.IsFinite);
 
     /// <summary>World position and facing direction of the menu for a controller pose.</summary>
     public static (Vector3 Position, Vector3 Normal) MenuPose(float[] controllerToWorld, float[] controllerToMenu)

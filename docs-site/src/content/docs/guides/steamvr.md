@@ -5,7 +5,7 @@ description: Control IterVC from inside SteamVR and switch device profiles autom
 
 The SteamVR integration is optional and **off by default**. While it is off, IterVC does not poll anything and does not load the OpenVR library. IterVC never starts SteamVR by itself: it only reacts when SteamVR is already running.
 
-Open the **SteamVR** tab and enable **Enable the SteamVR integration**. The status line shows whether IterVC is waiting for SteamVR or connected to it.
+Enable **Enable the SteamVR integration** in the **Settings** tab. The **SteamVR** tab then appears; its status line shows whether IterVC is waiting for SteamVR or connected to it.
 
 ## Start IterVC with SteamVR
 
@@ -30,9 +30,11 @@ Choose **Do not change devices** to keep this automation off.
 
 ## Wrist menu
 
-**Wrist menu** (on by default) puts a small IterVC watch, about 7 cm wide, on the back of one wrist. It appears when you raise your forearm and look at it as if checking the time, and hides when you look away. Click it with the laser of your other hand; it stays up while the laser is on it.
+**Wrist menu** (on by default) puts an IterVC strip, about 18 cm long, along the back of one forearm. It appears when you raise your forearm and look at it as if checking the time, and hides when you look away. Click it with the laser of your other hand; it stays up while the laser is on it.
 
-It has four buttons: microphone, routing, applications mute and the active profile, which switches to the next device profile. The outer ring turns green while IterVC is routing. Choose the hand that carries it with **Left hand** / **Right hand**.
+It has four buttons (microphone, routing, applications mute and the active profile, which switches to the next device profile) and the applications playing audio: tap one to add it to the mix or take it out. The outer ring turns green while IterVC is routing. Choose the hand that carries it with **Left hand** / **Right hand**.
+
+To move it, point at the handle on its left end, hold the trigger and move your hand; release the trigger to drop it. The new spot stays attached to that controller and is remembered. **Reset position** puts it back on the forearm; changing hands also resets it.
 
 To see the full IterVC window in VR, use SteamVR's desktop view; the window must not be hidden in the system tray.
 

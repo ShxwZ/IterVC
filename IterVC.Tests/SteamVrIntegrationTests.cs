@@ -269,6 +269,48 @@ public sealed class SteamVrIntegrationTests
         Assert.IsFalse(visibility.Update(menu, -toHead, head, -toHead, pointerActive: false));
     }
 
+    [TestMethod]
+    public void RigidTransforms_ComposeAndInvert()
+    {
+        var turned = new float[] { 0, 0, 1, 0.5f, 0, 1, 0, 1.2f, -1, 0, 0, -0.3f }; // 90° about Y, moved.
+        var inverse = WristMenuGeometry.InverseRigid(turned);
+        var identity = WristMenuGeometry.Multiply(turned, inverse);
+
+        var expected = new float[] { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0 };
+        for (var i = 0; i < 12; i++) Assert.AreEqual(expected[i], identity[i], 1e-5f, $"element {i}");
+
+        var point = new Vector3(0.1f, 0.2f, 0.3f);
+        var moved = WristMenuGeometry.TransformPoint(turned, point);
+        var back = WristMenuGeometry.TransformPoint(inverse, moved);
+        Assert.AreEqual(point.X, back.X, 1e-5f);
+        Assert.AreEqual(point.Y, back.Y, 1e-5f);
+        Assert.AreEqual(point.Z, back.Z, 1e-5f);
+    }
+
+    [TestMethod]
+    public void Drag_MovesTheMenuRigidlyWithThePointingHandAndStoresItRelativeToTheWrist()
+    {
+        var wrist = new float[] { 1, 0, 0, -0.2f, 0, 1, 0, 1.1f, 0, 0, 1, -0.3f };
+        var local = WristMenuGeometry.LocalTransform(SteamVrHand.Left);
+        var menuAtStart = WristMenuGeometry.Multiply(wrist, local);
+        var pointerAtStart = new float[] { 1, 0, 0, 0.2f, 0, 1, 0, 1.1f, 0, 0, 1, -0.3f };
+        var pointerNow = new float[] { 1, 0, 0, 0.25f, 0, 1, 0, 1.2f, 0, 0, 1, -0.3f }; // 5 cm right, 10 cm up.
+
+        var menuNow = WristMenuGeometry.DraggedMenuPose(pointerNow, pointerAtStart, menuAtStart);
+
+        Assert.AreEqual(menuAtStart[3] + 0.05f, menuNow[3], 1e-5f);
+        Assert.AreEqual(menuAtStart[7] + 0.1f, menuNow[7], 1e-5f);
+        Assert.AreEqual(menuAtStart[11], menuNow[11], 1e-5f);
+
+        // Stored relative to the wrist, the new spot reproduces the dragged world pose.
+        var placement = WristMenuGeometry.RelativeTo(wrist, menuNow);
+        var reproduced = WristMenuGeometry.Multiply(wrist, placement);
+        for (var i = 0; i < 12; i++) Assert.AreEqual(menuNow[i], reproduced[i], 1e-5f);
+        Assert.IsTrue(WristMenuGeometry.IsValidPlacement(placement));
+        Assert.IsFalse(WristMenuGeometry.IsValidPlacement(new float[] { 1, 2, 3 }));
+        Assert.IsFalse(WristMenuGeometry.IsValidPlacement(null));
+    }
+
     private static async Task WaitForAsync(Func<bool> condition)
     {
         var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);

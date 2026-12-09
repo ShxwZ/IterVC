@@ -24,6 +24,7 @@ public sealed partial class WristMenuViewModel : ViewModelBase, IDisposable
         Texts.PropertyChanged += OnStateChanged;
         Audio.Profiles.PropertyChanged += OnStateChanged;
         Audio.Profiles.Profiles.CollectionChanged += OnProfilesChanged;
+        Applications.RunningApps.CollectionChanged += OnRunningAppsChanged;
     }
 
     public MainViewModel Main { get; }
@@ -35,6 +36,7 @@ public sealed partial class WristMenuViewModel : ViewModelBase, IDisposable
     public bool IsMicrophoneEnabled => Audio.Microphone.IsEnabled;
     public bool AreApplicationsMuted => Applications.AreApplicationsMuted;
     public bool HasProfiles => Audio.Profiles.Profiles.Count > 0;
+    public bool HasApps => Applications.RunningApps.Count > 0;
     public string ActiveProfileName => Audio.Profiles.SelectedProfile?.Name ?? Texts.NoActiveProfile;
 
     [RelayCommand]
@@ -67,6 +69,7 @@ public sealed partial class WristMenuViewModel : ViewModelBase, IDisposable
         Texts.PropertyChanged -= OnStateChanged;
         Audio.Profiles.PropertyChanged -= OnStateChanged;
         Audio.Profiles.Profiles.CollectionChanged -= OnProfilesChanged;
+        Applications.RunningApps.CollectionChanged -= OnRunningAppsChanged;
     }
 
     private void OnStateChanged(object? sender, PropertyChangedEventArgs args)
@@ -76,6 +79,9 @@ public sealed partial class WristMenuViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(AreApplicationsMuted));
         OnPropertyChanged(nameof(ActiveProfileName));
     }
+
+    private void OnRunningAppsChanged(object? sender, NotifyCollectionChangedEventArgs args) =>
+        OnPropertyChanged(nameof(HasApps));
 
     private void OnProfilesChanged(object? sender, NotifyCollectionChangedEventArgs args)
     {
