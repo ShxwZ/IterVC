@@ -32,7 +32,7 @@ Choose **Do not change devices** to keep this automation off.
 
 **Wrist menu** (on by default) puts an IterVC strip, about 18 cm long, along the back of one forearm. It appears when you raise your forearm and look at it as if checking the time, and hides when you look away. Click it with the laser of your other hand; it stays up while the laser is on it.
 
-It has four buttons (microphone, routing, applications mute and the active profile, which switches to the next device profile) and the applications playing audio: tap one to add it to the mix or take it out. The outer ring turns green while IterVC is routing. Choose the hand that carries it with **Left hand** / **Right hand**.
+It has four buttons (microphone, routing, applications mute and the active profile, which switches to the next device profile) and the applications playing audio: tap one to add it to the mix or take it out; drag the list to scroll it. The side buttons on the right end switch between the applications and the **mix**: the applications gain and the microphone gain from the Mix tab, as bars you drag with the laser or adjust with − and +. The outer ring turns green while IterVC is routing. Choose the hand that carries it with **Left hand** / **Right hand**.
 
 To move it, point at the handle on its left end, hold the trigger and move your hand; release the trigger to drop it. The new spot stays attached to that controller and is remembered. **Reset position** puts it back on the forearm; changing hands also resets it.
 

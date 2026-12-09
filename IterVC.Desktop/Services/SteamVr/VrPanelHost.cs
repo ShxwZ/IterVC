@@ -4,6 +4,7 @@ using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Controls.Embedding;
+using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Embedding.Offscreen;
 using Avalonia.Input;
 using Avalonia.Media;
@@ -32,6 +33,10 @@ internal sealed class VrPanelHost : IDisposable
     private const string HoverClass = "vr-hover";
     private const string PressedClass = "vr-pressed";
     private const string DragHandleClass = "drag-handle";
+    private const string SliderClass = "vr-slider";
+
+    // Horizontal inset at both ends of a bar, so its extremes are reachable with an imprecise laser.
+    private const double SliderEndInset = 8;
 
     // Moving the pressed laser this far turns the press into a scroll of the list under it.
     private const double ScrollDragThreshold = 12;
@@ -54,6 +59,7 @@ internal sealed class VrPanelHost : IDisposable
     private Point _pressPoint;
     private double _offsetAtPress;
     private bool _scrollingByDrag;
+    private RangeBase? _slider;
     private Point _lastPointer = new(-1, -1);
 
     public VrPanelHost(Control view, int width, int height, Action<byte[], int, int> submitFrame)
@@ -107,6 +113,12 @@ internal sealed class VrPanelHost : IDisposable
         {
             case SteamVrPointerKind.Move:
                 _lastPointer = new Point(pointer.X, pointer.Y);
+                if (_slider is not null)
+                {
+                    SetSliderFromPointer(_slider);
+                    break;
+                }
+
                 if (UpdateScrollDrag()) break;
                 if (!_dragging) SetHovered(FindTarget(_lastPointer));
                 break;
@@ -114,6 +126,14 @@ internal sealed class VrPanelHost : IDisposable
                 _lastPointer = new Point(pointer.X, pointer.Y);
                 var pressedTarget = FindTarget(_lastPointer);
                 SetPressed(pressedTarget);
+                if (pressedTarget is RangeBase slider)
+                {
+                    // Bars follow the laser while the trigger is held, like a desktop slider.
+                    _slider = slider;
+                    SetSliderFromPointer(slider);
+                    break;
+                }
+
                 BeginScrollDrag();
                 if (pressedTarget is not null && IsDragHandle(pressedTarget))
                 {
@@ -124,6 +144,13 @@ internal sealed class VrPanelHost : IDisposable
             case SteamVrPointerKind.Up:
                 _lastPointer = new Point(pointer.X, pointer.Y);
                 var pressed = _pressed;
+                if (_slider is not null)
+                {
+                    _slider = null;
+                    SetPressed(null);
+                    break;
+                }
+
                 var wasScrolling = _scrollingByDrag;
                 EndScrollDrag();
                 SetPressed(null);
@@ -240,6 +267,8 @@ internal sealed class VrPanelHost : IDisposable
         for (var visual = HitTest(_root, point); visual is not null; visual = visual.GetVisualParent())
         {
             if (visual is Control control && IsDragHandle(control)) return control;
+            if (visual is RangeBase range && range.Classes.Contains(SliderClass))
+                return range.IsEffectivelyEnabled ? range : null;
             if (visual is Button button) return button.IsEffectivelyEnabled ? button : null;
         }
 
@@ -247,6 +276,15 @@ internal sealed class VrPanelHost : IDisposable
     }
 
     private static bool IsDragHandle(Control control) => control.Classes.Contains(DragHandleClass);
+
+    /// <summary>Sets a bar's value from the laser's horizontal position over it.</summary>
+    private void SetSliderFromPointer(RangeBase slider)
+    {
+        var origin = slider.TranslatePoint(new Point(0, 0), _root);
+        if (origin is null || slider.Bounds.Width <= SliderEndInset * 2) return;
+        var fraction = (_lastPointer.X - origin.Value.X - SliderEndInset) / (slider.Bounds.Width - SliderEndInset * 2);
+        slider.Value = slider.Minimum + Math.Clamp(fraction, 0, 1) * (slider.Maximum - slider.Minimum);
+    }
 
     /// <summary>
     /// Returns the deepest visible, hit-testable visual under the point. Only children whose bounds contain
@@ -301,6 +339,7 @@ internal sealed class VrPanelHost : IDisposable
 
     private void ClearPointerState()
     {
+        _slider = null;
         EndScrollDrag();
         if (_dragging) EndDrag();
         SetHovered(null);

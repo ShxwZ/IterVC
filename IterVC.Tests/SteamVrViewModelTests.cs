@@ -159,6 +159,39 @@ public sealed class SteamVrViewModelTests
         await main.DisposeAsync();
     }
 
+    [TestMethod]
+    public async Task WristMenu_MixPageAdjustsTheSameGainsAsTheMixTab()
+    {
+        var main = CreateMain(out var audio);
+        using var wrist = new WristMenuViewModel(main, new SteamVrTexts(Core.Localization.LocalizationService.Instance),
+            _ => Task.CompletedTask);
+
+        Assert.IsTrue(wrist.ShowApplications);
+        wrist.ShowMixPageCommand.Execute(null);
+        Assert.IsTrue(wrist.ShowMix);
+        Assert.IsFalse(wrist.ShowApplications);
+
+        var changed = new List<string?>();
+        wrist.PropertyChanged += (_, args) => changed.Add(args.PropertyName);
+
+        var before = wrist.MicrophoneGainDb;
+        wrist.MicrophoneGainUpCommand.Execute(null);
+        Assert.AreEqual(before + WristMenuViewModel.GainStepDb, audio.Microphone.BoostDb, 0.01f);
+        CollectionAssert.Contains(changed, nameof(WristMenuViewModel.MicrophoneGainText));
+
+        for (var i = 0; i < 40; i++) wrist.MicrophoneGainUpCommand.Execute(null);
+        Assert.AreEqual(MicrophoneViewModel.BoostMaximum, audio.Microphone.Boost, 0.001f, "Steps stop at the maximum.");
+
+        wrist.AppsGainDb = -100f;
+        Assert.AreEqual(0f, audio.AppsVolume, "The bottom of the applications bar is silence, as in the Mix tab.");
+        wrist.AppsGainUpCommand.Execute(null);
+        Assert.IsTrue(audio.AppsVolume > 0f);
+
+        wrist.ShowApplicationsPageCommand.Execute(null);
+        Assert.IsTrue(wrist.ShowApplications);
+        await main.DisposeAsync();
+    }
+
     private static void HydrateProfiles(AudioRoutingViewModel audio)
     {
         audio.RefreshDevices();

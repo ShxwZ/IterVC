@@ -1,5 +1,6 @@
 using System.Collections.Specialized;
 using System.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using IterVC.Desktop.Services;
 
@@ -12,6 +13,9 @@ namespace IterVC.Desktop.ViewModels;
 public sealed partial class WristMenuViewModel : ViewModelBase, IDisposable
 {
     private readonly Func<HotkeyAction, Task> _runAction;
+
+    /// <summary>Step of the − and + buttons next to each gain bar; a laser is too imprecise for fine changes.</summary>
+    public const float GainStepDb = 1.5f;
 
     internal WristMenuViewModel(MainViewModel main, SteamVrTexts texts, Func<HotkeyAction, Task> runAction)
     {
@@ -38,6 +42,53 @@ public sealed partial class WristMenuViewModel : ViewModelBase, IDisposable
     public bool HasProfiles => Audio.Profiles.Profiles.Count > 0;
     public bool HasApps => Applications.RunningApps.Count > 0;
     public string ActiveProfileName => Audio.Profiles.SelectedProfile?.Name ?? Texts.NoActiveProfile;
+
+    /// <summary>Whether the right side shows the mix gains instead of the applications.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowApplications))]
+    private bool _showMix;
+
+    public bool ShowApplications => !ShowMix;
+
+    public float AppsGainMinimumDb => AudioRoutingViewModel.AppsGainMinimumDb;
+    public float AppsGainMaximumDb => AudioRoutingViewModel.AppsGainMaximumDb;
+    public float MicrophoneGainMinimumDb => MicrophoneViewModel.BoostMinimumDb;
+    public float MicrophoneGainMaximumDb => MicrophoneViewModel.BoostMaximumDb;
+
+    /// <summary>Same value as the Mix tab's applications gain slider (dB position, linear setting).</summary>
+    public float AppsGainDb
+    {
+        get => Audio.AppsGainDb;
+        set => Audio.AppsGainDb = Math.Clamp(value, AppsGainMinimumDb, AppsGainMaximumDb);
+    }
+
+    /// <summary>Same value as the Mix tab's microphone gain slider.</summary>
+    public float MicrophoneGainDb
+    {
+        get => Audio.Microphone.BoostDb;
+        set => Audio.Microphone.BoostDb = Math.Clamp(value, MicrophoneGainMinimumDb, MicrophoneGainMaximumDb);
+    }
+
+    public string AppsGainText => $"{Audio.AppsVolume:P0}";
+    public string MicrophoneGainText => $"{Audio.Microphone.Boost:0.0}×";
+
+    [RelayCommand]
+    private void ShowApplicationsPage() => ShowMix = false;
+
+    [RelayCommand]
+    private void ShowMixPage() => ShowMix = true;
+
+    [RelayCommand]
+    private void AppsGainDown() => AppsGainDb -= GainStepDb;
+
+    [RelayCommand]
+    private void AppsGainUp() => AppsGainDb += GainStepDb;
+
+    [RelayCommand]
+    private void MicrophoneGainDown() => MicrophoneGainDb -= GainStepDb;
+
+    [RelayCommand]
+    private void MicrophoneGainUp() => MicrophoneGainDb += GainStepDb;
 
     [RelayCommand]
     private Task ToggleRoutingAsync() => _runAction(HotkeyAction.ToggleRouting);
@@ -78,6 +129,16 @@ public sealed partial class WristMenuViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(IsMicrophoneEnabled));
         OnPropertyChanged(nameof(AreApplicationsMuted));
         OnPropertyChanged(nameof(ActiveProfileName));
+        if (args.PropertyName is nameof(AudioRoutingViewModel.AppsVolume) or nameof(AudioRoutingViewModel.AppsGainDb))
+        {
+            OnPropertyChanged(nameof(AppsGainDb));
+            OnPropertyChanged(nameof(AppsGainText));
+        }
+        else if (args.PropertyName is nameof(MicrophoneViewModel.Boost) or nameof(MicrophoneViewModel.BoostDb))
+        {
+            OnPropertyChanged(nameof(MicrophoneGainDb));
+            OnPropertyChanged(nameof(MicrophoneGainText));
+        }
     }
 
     private void OnRunningAppsChanged(object? sender, NotifyCollectionChangedEventArgs args) =>

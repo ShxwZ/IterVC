@@ -97,5 +97,8 @@ public sealed class SteamVrTexts : ObservableObject
     public string WristApplications => Pick("Apps", "Apps");
     public string NoActiveProfile => Pick("Perfil", "Profile");
     public string WristAppsTitle => Pick("APPS EN LA MEZCLA", "APPS IN THE MIX");
+    public string WristMixTitle => Pick("MEZCLA", "MIX");
+    public string WristAppsGain => Pick("Apps", "Apps");
+    public string WristMicrophoneGain => Pick("Micro", "Mic");
     public string WristNoApps => Pick("No hay apps con sonido", "No apps playing audio");
 }
