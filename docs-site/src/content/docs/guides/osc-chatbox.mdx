@@ -26,6 +26,9 @@ Use the tokens exposed by the IterVC interface:
 | `{title}` | Current media title reported by Windows or AIMP. |
 | `{time}` | Current media playback position and duration (frozen when paused). |
 | `{wave}` | Animated wave pattern. |
+| `{scroll}` | Not a value: put it on a line and that line keeps one Chatbox line of width (about 30 characters); when its text is longer, it scrolls a few characters every second. `{scroll:20}` sets the width in characters (8–144). |
+
+For example, `🎵 {title} {scroll}` keeps long song titles on one moving line.
 
 Example:
 

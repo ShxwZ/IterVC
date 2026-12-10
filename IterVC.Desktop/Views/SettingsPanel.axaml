@@ -124,6 +124,36 @@
 	<Border Background="{DynamicResource SurfaceBaseBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
 			BorderThickness="1" CornerRadius="8" Padding="16">
 		<TabControl x:Name="SettingsTabs">
+			<!--
+				One row of tabs at any window width: the headers sit in a horizontal stack and, when they do not
+				fit (narrow window or longer translations), the row scales down slightly instead of wrapping.
+			-->
+			<TabControl.ItemsPanel>
+				<ItemsPanelTemplate>
+					<StackPanel Orientation="Horizontal" />
+				</ItemsPanelTemplate>
+			</TabControl.ItemsPanel>
+			<TabControl.Template>
+				<ControlTemplate TargetType="TabControl">
+					<Border Background="{TemplateBinding Background}"
+					        BorderBrush="{TemplateBinding BorderBrush}"
+					        BorderThickness="{TemplateBinding BorderThickness}"
+					        CornerRadius="{TemplateBinding CornerRadius}">
+						<DockPanel>
+							<Viewbox DockPanel.Dock="Top" Stretch="Uniform" StretchDirection="DownOnly"
+							         HorizontalAlignment="Left">
+								<ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+							</Viewbox>
+							<ContentPresenter Name="PART_SelectedContentHost"
+							                  Margin="{TemplateBinding Padding}"
+							                  Content="{TemplateBinding SelectedContent}"
+							                  ContentTemplate="{TemplateBinding SelectedContentTemplate}"
+							                  HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+							                  VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+						</DockPanel>
+					</Border>
+				</ControlTemplate>
+			</TabControl.Template>
 
 			<!-- PESTAÑA 1: Dispositivos de Audio -->
 			<TabItem Header="{Binding Texts.CardDevicesTitle}">
@@ -524,6 +554,14 @@
 											   FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"
 											   VerticalAlignment="Center" />
 									<TextBlock Grid.Column="1" Text="{Binding Texts.OscTokenTimeDescription}"
+											   FontSize="10" Foreground="{DynamicResource TextMutedBrush}"
+											   TextWrapping="Wrap" VerticalAlignment="Center" />
+								</Grid>
+								<Grid ColumnDefinitions="52,*">
+									<TextBlock Text="{}{scroll}" FontSize="10"
+											   FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"
+											   VerticalAlignment="Center" />
+									<TextBlock Grid.Column="1" Text="{Binding Texts.OscTokenScrollDescription}"
 											   FontSize="10" Foreground="{DynamicResource TextMutedBrush}"
 											   TextWrapping="Wrap" VerticalAlignment="Center" />
 								</Grid>

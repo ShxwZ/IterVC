@@ -28,6 +28,8 @@ internal sealed class OscChatboxWorker : IOscChatboxWorker
     private bool _messageVisible;
     private int _waveFrameIndex;
     private int _flakesFrameIndex;
+    private int _scrollTick;
+    private string? _scrollContent;
 
     public OscChatboxWorker(IMediaSessionService mediaSessions, IOscMediaService oscMedia,
         ILogger<OscChatboxWorker> logger) : this(mediaSessions, oscMedia, logger, TimeSpan.FromSeconds(1)) { }
@@ -146,10 +148,33 @@ internal sealed class OscChatboxWorker : IOscChatboxWorker
         if (message.Contains("{flakes}", StringComparison.Ordinal))
             message = message.Replace("{flakes}", NextFlakesFrame());
 
-        return message
+        string Fill(string text) => text
             .Replace("{title}", title)
             .Replace("{time}", hasMedia ? media!.TimeInfo : StoppedTime)
             .Replace("{status}", string.Empty); // Backwards compatibility for imported templates.
+
+        // {scroll} lines are found in the template, before {title} is filled in, for the same reason.
+        return ChatboxMarquee.HasToken(message) ? FormatScrollingLines(message, Fill) : Fill(message);
+    }
+
+    /// <summary>Fills each template line and turns the {scroll} lines into a moving window of their text.</summary>
+    private string FormatScrollingLines(string template, Func<string, string> fill)
+    {
+        var lines = ChatboxMarquee.ParseLines(template)
+            .Select(line => (Text: fill(line.Line), line.Width))
+            .ToList();
+
+        // Start from the beginning whenever the scrolling text changes (a new song, for example).
+        var content = string.Join("\n", lines.Where(line => line.Width is not null).Select(line => line.Text));
+        if (!string.Equals(content, _scrollContent, StringComparison.Ordinal))
+        {
+            _scrollContent = content;
+            _scrollTick = 0;
+        }
+
+        var tick = _scrollTick++;
+        return string.Join("\n", lines.Select(line =>
+            line.Width is { } width ? ChatboxMarquee.Window(line.Text, width, tick) : line.Text));
     }
 
     private void ClearIfVisible()

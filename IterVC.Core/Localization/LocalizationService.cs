@@ -68,6 +68,7 @@ public sealed class LocalizationService : ILocalizationService
         public const string OscTemplateTokens  = "osc.template_tokens";
         public const string OscTokenTitleDescription = "osc.token.title.description";
         public const string OscTokenTimeDescription = "osc.token.time.description";
+        public const string OscTokenScrollDescription = "osc.token.scroll.description";
         public const string OscLengthWarningTitle = "osc.length_warning.title";
         public const string OscLengthWarning = "osc.length_warning";
         public const string CardLanguageTitle  = "card.language.title";
@@ -214,6 +215,7 @@ public sealed class LocalizationService : ILocalizationService
         [Keys.OscTemplateTokens]    = "TOKENS DISPONIBLES",
         [Keys.OscTokenTitleDescription] = "Título de la canción o contenido actual.",
         [Keys.OscTokenTimeDescription] = "Posición y duración de la reproducción.",
+        [Keys.OscTokenScrollDescription] = "Póngalo en una línea: si no cabe en el chatbox, se desplaza. {scroll:20} fija el ancho en caracteres.",
         [Keys.OscLengthWarningTitle] = "LÍMITE DE VRCHAT",
         [Keys.OscLengthWarning] = "Si una línea supera el ancho disponible, VRChat puede insertar un salto de línea. IterVC no controla este ajuste. El Chatbox admite un máximo de 144 caracteres.",
         [Keys.CardLanguageTitle]    = "IDIOMA",
@@ -340,6 +342,7 @@ public sealed class LocalizationService : ILocalizationService
         [Keys.OscTemplateTokens]    = "AVAILABLE TOKENS",
         [Keys.OscTokenTitleDescription] = "Title of the current song or content.",
         [Keys.OscTokenTimeDescription] = "Current playback position and duration.",
+        [Keys.OscTokenScrollDescription] = "Put it on a line: if the line does not fit the chatbox, it scrolls. {scroll:20} sets the width in characters.",
         [Keys.OscLengthWarningTitle] = "VRCHAT LIMIT",
         [Keys.OscLengthWarning] = "If a line exceeds the available width, VRChat may insert a line break. IterVC does not control this behavior. The Chatbox supports up to 144 characters.",
         [Keys.CardLanguageTitle]    = "LANGUAGE",
