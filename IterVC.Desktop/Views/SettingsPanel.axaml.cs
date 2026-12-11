@@ -23,6 +23,20 @@ public sealed partial class SettingsPanel : UserControl
             ShortcutCapture.CancelCapture();
     }
 
+    /// <summary>Inserts the clicked OSC token into the template at the caret (or over the selection).</summary>
+    private void OnOscTokenClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (sender is not Button { Content: string token }) return;
+        var text = OscTemplateBox.Text ?? string.Empty;
+        var start = Math.Clamp(Math.Min(OscTemplateBox.SelectionStart, OscTemplateBox.SelectionEnd), 0, text.Length);
+        var end = Math.Clamp(Math.Max(OscTemplateBox.SelectionStart, OscTemplateBox.SelectionEnd), 0, text.Length);
+        if (!OscTemplateBox.IsFocused && start == 0 && end == 0) start = end = text.Length; // Not focused yet: append.
+
+        OscTemplateBox.Text = text[..start] + token + text[end..];
+        OscTemplateBox.Focus();
+        OscTemplateBox.SelectionStart = OscTemplateBox.SelectionEnd = OscTemplateBox.CaretIndex = start + token.Length;
+    }
+
     private void FocusProfileNameWhenEditorOpens(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
         if (e.Property != IsVisibleProperty || !ProfileEditor.IsVisible) return;

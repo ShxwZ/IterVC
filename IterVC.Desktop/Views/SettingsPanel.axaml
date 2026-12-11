@@ -530,90 +530,180 @@
 						<StackPanel Spacing="6" IsEnabled="{Binding OscChatbox.IsEnabled}">
 							<TextBlock Text="{Binding Texts.OscTemplateLabel}"
 									   Classes="label" />
-							<TextBox Text="{Binding OscChatbox.Template}"
+							<TextBox x:Name="OscTemplateBox"
+									 Text="{Binding OscChatbox.Template}"
 									 Watermark="{Binding Texts.OscTemplateWatermark}"
-									 Height="75"
+									 Height="112"
 									 TextWrapping="Wrap"
 									 AcceptsReturn="True"
 									 VerticalContentAlignment="Top"
+									 FontFamily="Cascadia Mono, Consolas, monospace"
 									 FontSize="12" />
-							<TextBlock Text="{Binding Texts.OscTemplateTokens}"
-									   FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}"
-									   FontSize="10" Margin="0,4,0,0" />
-							<StackPanel Spacing="5">
-								<Grid ColumnDefinitions="52,*">
-									<TextBlock Text="{}{title}" FontSize="10"
-											   FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"
-											   VerticalAlignment="Center" />
-									<TextBlock Grid.Column="1" Text="{Binding Texts.OscTokenTitleDescription}"
-											   FontSize="10" Foreground="{DynamicResource TextMutedBrush}"
-											   TextWrapping="Wrap" VerticalAlignment="Center" />
-								</Grid>
-								<Grid ColumnDefinitions="52,*">
-									<TextBlock Text="{}{song}" FontSize="10"
-											   FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"
-											   VerticalAlignment="Center" />
-									<TextBlock Grid.Column="1" Text="{Binding Texts.OscTokenSongDescription}"
-											   FontSize="10" Foreground="{DynamicResource TextMutedBrush}"
-											   TextWrapping="Wrap" VerticalAlignment="Center" />
-								</Grid>
-								<Grid ColumnDefinitions="52,*">
-									<TextBlock Text="{}{artist}" FontSize="10"
-											   FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"
-											   VerticalAlignment="Center" />
-									<TextBlock Grid.Column="1" Text="{Binding Texts.OscTokenArtistDescription}"
-											   FontSize="10" Foreground="{DynamicResource TextMutedBrush}"
-											   TextWrapping="Wrap" VerticalAlignment="Center" />
-								</Grid>
-								<Grid ColumnDefinitions="52,*">
-									<TextBlock Text="{}{album}" FontSize="10"
-											   FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"
-											   VerticalAlignment="Center" />
-									<TextBlock Grid.Column="1" Text="{Binding Texts.OscTokenAlbumDescription}"
-											   FontSize="10" Foreground="{DynamicResource TextMutedBrush}"
-											   TextWrapping="Wrap" VerticalAlignment="Center" />
-								</Grid>
-								<Grid ColumnDefinitions="52,*">
-									<TextBlock Text="{}{app}" FontSize="10"
-											   FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"
-											   VerticalAlignment="Center" />
-									<TextBlock Grid.Column="1" Text="{Binding Texts.OscTokenAppDescription}"
-											   FontSize="10" Foreground="{DynamicResource TextMutedBrush}"
-											   TextWrapping="Wrap" VerticalAlignment="Center" />
-								</Grid>
-								<Grid ColumnDefinitions="52,*">
-									<TextBlock Text="{}{time}" FontSize="10"
-											   FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"
-											   VerticalAlignment="Center" />
-									<TextBlock Grid.Column="1" Text="{Binding Texts.OscTokenTimeDescription}"
-											   FontSize="10" Foreground="{DynamicResource TextMutedBrush}"
-											   TextWrapping="Wrap" VerticalAlignment="Center" />
-								</Grid>
-								<Grid ColumnDefinitions="52,*">
-									<TextBlock Text="{}{position}…" FontSize="10"
-											   FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"
-											   VerticalAlignment="Center" />
-									<TextBlock Grid.Column="1" Text="{Binding Texts.OscTokenClockDescription}"
-											   FontSize="10" Foreground="{DynamicResource TextMutedBrush}"
-											   TextWrapping="Wrap" VerticalAlignment="Center" />
-								</Grid>
-								<Grid ColumnDefinitions="52,*">
-									<TextBlock Text="{}{progress}" FontSize="10"
-											   FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"
-											   VerticalAlignment="Center" />
-									<TextBlock Grid.Column="1" Text="{Binding Texts.OscTokenProgressDescription}"
-											   FontSize="10" Foreground="{DynamicResource TextMutedBrush}"
-											   TextWrapping="Wrap" VerticalAlignment="Center" />
-								</Grid>
-								<Grid ColumnDefinitions="52,*">
-									<TextBlock Text="{}{scroll}" FontSize="10"
-											   FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"
-											   VerticalAlignment="Center" />
-									<TextBlock Grid.Column="1" Text="{Binding Texts.OscTokenScrollDescription}"
-											   FontSize="10" Foreground="{DynamicResource TextMutedBrush}"
-											   TextWrapping="Wrap" VerticalAlignment="Center" />
-								</Grid>
+							<StackPanel Spacing="2" Margin="0,6,0,0">
+								<TextBlock Text="{Binding Texts.OscTemplateTokens}"
+										   FontWeight="Bold" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" />
+								<TextBlock Text="{Binding Texts.OscTokenInsertHint}" FontSize="10.5" TextWrapping="Wrap"
+										   Foreground="{DynamicResource TextMutedBrush}" />
 							</StackPanel>
+							<Border Background="{DynamicResource SurfaceRaisedBrush}" CornerRadius="8" Padding="12,4,12,12">
+								<StackPanel Spacing="7" Grid.IsSharedSizeScope="True">
+									<StackPanel.Styles>
+										<Style Selector="Button.token">
+											<Setter Property="FontFamily" Value="Cascadia Mono, Consolas, monospace" />
+											<Setter Property="FontSize" Value="11.5" />
+											<Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+											<Setter Property="Background" Value="{DynamicResource SurfaceEmphasisBrush}" />
+											<Setter Property="BorderBrush" Value="{DynamicResource AccentBorderBrush}" />
+											<Setter Property="BorderThickness" Value="1" />
+											<Setter Property="CornerRadius" Value="5" />
+											<Setter Property="Padding" Value="7,2" />
+											<Setter Property="Margin" Value="0,0,4,2" />
+											<Setter Property="MinHeight" Value="0" />
+										</Style>
+										<Style Selector="Button.token:pointerover /template/ ContentPresenter">
+											<Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
+											<Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+											<Setter Property="Foreground" Value="{DynamicResource TextStrongBrush}" />
+										</Style>
+										<Style Selector="TextBlock.token-group">
+											<Setter Property="FontSize" Value="10.5" />
+											<Setter Property="FontWeight" Value="Bold" />
+											<Setter Property="Foreground" Value="{DynamicResource TextSubtleBrush}" />
+											<Setter Property="Margin" Value="0,8,0,0" />
+										</Style>
+										<Style Selector="TextBlock.token-description">
+											<Setter Property="FontSize" Value="11.5" />
+											<Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+											<Setter Property="TextWrapping" Value="Wrap" />
+											<Setter Property="VerticalAlignment" Value="Center" />
+										</Style>
+									</StackPanel.Styles>
+								<TextBlock Classes="token-group" Text="{Binding Texts.OscTokensSongGroup}" />
+								<Grid>
+									<Grid.ColumnDefinitions>
+										<ColumnDefinition Width="Auto" SharedSizeGroup="OscToken" />
+										<ColumnDefinition Width="*" />
+									</Grid.ColumnDefinitions>
+									<WrapPanel Orientation="Horizontal" Margin="0,0,10,0">
+											<Button Classes="token" Content="{}{title}" Click="OnOscTokenClick"
+											        ToolTip.Tip="{Binding Texts.OscTokenInsertHint}" />
+									</WrapPanel>
+									<TextBlock Grid.Column="1" Classes="token-description" Text="{Binding Texts.OscTokenTitleDescription}" />
+								</Grid>
+								<Grid>
+									<Grid.ColumnDefinitions>
+										<ColumnDefinition Width="Auto" SharedSizeGroup="OscToken" />
+										<ColumnDefinition Width="*" />
+									</Grid.ColumnDefinitions>
+									<WrapPanel Orientation="Horizontal" Margin="0,0,10,0">
+											<Button Classes="token" Content="{}{song}" Click="OnOscTokenClick"
+											        ToolTip.Tip="{Binding Texts.OscTokenInsertHint}" />
+									</WrapPanel>
+									<TextBlock Grid.Column="1" Classes="token-description" Text="{Binding Texts.OscTokenSongDescription}" />
+								</Grid>
+								<Grid>
+									<Grid.ColumnDefinitions>
+										<ColumnDefinition Width="Auto" SharedSizeGroup="OscToken" />
+										<ColumnDefinition Width="*" />
+									</Grid.ColumnDefinitions>
+									<WrapPanel Orientation="Horizontal" Margin="0,0,10,0">
+											<Button Classes="token" Content="{}{artist}" Click="OnOscTokenClick"
+											        ToolTip.Tip="{Binding Texts.OscTokenInsertHint}" />
+									</WrapPanel>
+									<TextBlock Grid.Column="1" Classes="token-description" Text="{Binding Texts.OscTokenArtistDescription}" />
+								</Grid>
+								<Grid>
+									<Grid.ColumnDefinitions>
+										<ColumnDefinition Width="Auto" SharedSizeGroup="OscToken" />
+										<ColumnDefinition Width="*" />
+									</Grid.ColumnDefinitions>
+									<WrapPanel Orientation="Horizontal" Margin="0,0,10,0">
+											<Button Classes="token" Content="{}{album}" Click="OnOscTokenClick"
+											        ToolTip.Tip="{Binding Texts.OscTokenInsertHint}" />
+									</WrapPanel>
+									<TextBlock Grid.Column="1" Classes="token-description" Text="{Binding Texts.OscTokenAlbumDescription}" />
+								</Grid>
+								<Grid>
+									<Grid.ColumnDefinitions>
+										<ColumnDefinition Width="Auto" SharedSizeGroup="OscToken" />
+										<ColumnDefinition Width="*" />
+									</Grid.ColumnDefinitions>
+									<WrapPanel Orientation="Horizontal" Margin="0,0,10,0">
+											<Button Classes="token" Content="{}{app}" Click="OnOscTokenClick"
+											        ToolTip.Tip="{Binding Texts.OscTokenInsertHint}" />
+									</WrapPanel>
+									<TextBlock Grid.Column="1" Classes="token-description" Text="{Binding Texts.OscTokenAppDescription}" />
+								</Grid>
+								<TextBlock Classes="token-group" Text="{Binding Texts.OscTokensTimeGroup}" />
+								<Grid>
+									<Grid.ColumnDefinitions>
+										<ColumnDefinition Width="Auto" SharedSizeGroup="OscToken" />
+										<ColumnDefinition Width="*" />
+									</Grid.ColumnDefinitions>
+									<WrapPanel Orientation="Horizontal" Margin="0,0,10,0">
+											<Button Classes="token" Content="{}{time}" Click="OnOscTokenClick"
+											        ToolTip.Tip="{Binding Texts.OscTokenInsertHint}" />
+									</WrapPanel>
+									<TextBlock Grid.Column="1" Classes="token-description" Text="{Binding Texts.OscTokenTimeDescription}" />
+								</Grid>
+								<Grid>
+									<Grid.ColumnDefinitions>
+										<ColumnDefinition Width="Auto" SharedSizeGroup="OscToken" />
+										<ColumnDefinition Width="*" />
+									</Grid.ColumnDefinitions>
+									<WrapPanel Orientation="Horizontal" Margin="0,0,10,0">
+											<Button Classes="token" Content="{}{position}" Click="OnOscTokenClick"
+											        ToolTip.Tip="{Binding Texts.OscTokenInsertHint}" />
+									</WrapPanel>
+									<TextBlock Grid.Column="1" Classes="token-description" Text="{Binding Texts.OscTokenPositionDescription}" />
+								</Grid>
+								<Grid>
+									<Grid.ColumnDefinitions>
+										<ColumnDefinition Width="Auto" SharedSizeGroup="OscToken" />
+										<ColumnDefinition Width="*" />
+									</Grid.ColumnDefinitions>
+									<WrapPanel Orientation="Horizontal" Margin="0,0,10,0">
+											<Button Classes="token" Content="{}{duration}" Click="OnOscTokenClick"
+											        ToolTip.Tip="{Binding Texts.OscTokenInsertHint}" />
+									</WrapPanel>
+									<TextBlock Grid.Column="1" Classes="token-description" Text="{Binding Texts.OscTokenDurationDescription}" />
+								</Grid>
+								<Grid>
+									<Grid.ColumnDefinitions>
+										<ColumnDefinition Width="Auto" SharedSizeGroup="OscToken" />
+										<ColumnDefinition Width="*" />
+									</Grid.ColumnDefinitions>
+									<WrapPanel Orientation="Horizontal" Margin="0,0,10,0">
+											<Button Classes="token" Content="{}{remaining}" Click="OnOscTokenClick"
+											        ToolTip.Tip="{Binding Texts.OscTokenInsertHint}" />
+									</WrapPanel>
+									<TextBlock Grid.Column="1" Classes="token-description" Text="{Binding Texts.OscTokenRemainingDescription}" />
+								</Grid>
+								<Grid>
+									<Grid.ColumnDefinitions>
+										<ColumnDefinition Width="Auto" SharedSizeGroup="OscToken" />
+										<ColumnDefinition Width="*" />
+									</Grid.ColumnDefinitions>
+									<WrapPanel Orientation="Horizontal" Margin="0,0,10,0">
+											<Button Classes="token" Content="{}{progress}" Click="OnOscTokenClick"
+											        ToolTip.Tip="{Binding Texts.OscTokenInsertHint}" />
+									</WrapPanel>
+									<TextBlock Grid.Column="1" Classes="token-description" Text="{Binding Texts.OscTokenProgressDescription}" />
+								</Grid>
+								<TextBlock Classes="token-group" Text="{Binding Texts.OscTokensEffectsGroup}" />
+								<Grid>
+									<Grid.ColumnDefinitions>
+										<ColumnDefinition Width="Auto" SharedSizeGroup="OscToken" />
+										<ColumnDefinition Width="*" />
+									</Grid.ColumnDefinitions>
+									<WrapPanel Orientation="Horizontal" Margin="0,0,10,0">
+											<Button Classes="token" Content="{}{scroll}" Click="OnOscTokenClick"
+											        ToolTip.Tip="{Binding Texts.OscTokenInsertHint}" />
+									</WrapPanel>
+									<TextBlock Grid.Column="1" Classes="token-description" Text="{Binding Texts.OscTokenScrollDescription}" />
+								</Grid>
+								</StackPanel>
+							</Border>
 							<StackPanel Spacing="2" Margin="0,8,0,0" Opacity="0.7">
 								<TextBlock Text="{Binding Texts.OscLengthWarningTitle}"
 										   FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" FontSize="10" />
