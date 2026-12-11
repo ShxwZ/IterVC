@@ -21,7 +21,6 @@ public sealed class SteamVrService : ISteamVrService
     private static readonly TimeSpan ServerCheckInterval = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan FailedConnectBackoff = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan PointerActivityHold = TimeSpan.FromMilliseconds(600);
-    private static readonly TimeSpan WristDiagnosticInterval = TimeSpan.FromSeconds(10);
     private const int VisibleLoopMilliseconds = 15;
     private const int HiddenLoopMilliseconds = 50;
 
@@ -44,6 +43,7 @@ public sealed class SteamVrService : ISteamVrService
     private bool _connected;
     private bool _runtimeUnavailable;
     private int? _serverProcessId;
+    private Process? _serverProcess;
     private DateTime _nextConnectAttemptUtc = DateTime.MinValue;
     private DateTime _nextServerCheckUtc = DateTime.MinValue;
     private SteamVrServiceConfiguration? _applied;
@@ -66,14 +66,13 @@ public sealed class SteamVrService : ISteamVrService
     private int _wristCollapsedWidth = 432;
     private readonly WristMenuVisibility _wristVisibility = new();
     private DateTime _wristPointerActiveUntilUtc = DateTime.MinValue;
-    private DateTime _nextWristDiagnosticUtc = DateTime.MinValue;
-    private float _closestWristFacing = float.MaxValue;
-    private (float Facing, float Gaze, float Distance) _closestWristMeasurement;
     private readonly TrackedDevicePose_t[] _poses = new TrackedDevicePose_t[OpenVR.k_unMaxTrackedDeviceCount];
     private bool _dragging;
     private bool _wristInteractive;
-    private const float PointingMargin = 0.03f;
-    private const float InteractivePointingMargin = 0.08f;
+    // Extra room around the menu for aiming at it. Small on purpose: while the laser is captured,
+    // SteamVR keeps the controller (thumbstick included) from the game.
+    private const float PointingMargin = 0.015f;
+    private const float InteractivePointingMargin = 0.04f;
     private uint _dragPointerDevice = OpenVR.k_unTrackedDeviceIndexInvalid;
     private float[] _dragPointerStart = [];
     private float[] _dragMenuStart = [];
@@ -254,7 +253,7 @@ public sealed class SteamVrService : ISteamVrService
         if (DateTime.UtcNow >= _nextServerCheckUtc)
         {
             _nextServerCheckUtc = DateTime.UtcNow + ServerCheckInterval;
-            if (_findServerProcessId() != _serverProcessId)
+            if (!IsServerAlive())
             {
                 _logger.LogInformation("SteamVR server stopped; disconnecting");
                 Disconnect();
@@ -297,6 +296,7 @@ public sealed class SteamVrService : ISteamVrService
 
             _connected = true;
             _serverProcessId = serverProcessId;
+            _serverProcess = OpenServerProcess(serverProcessId);
             _applied = null;
             _nextServerCheckUtc = DateTime.UtcNow + ServerCheckInterval;
             _logger.LogInformation("Connected to SteamVR");
@@ -555,7 +555,7 @@ public sealed class SteamVrService : ISteamVrService
             var transform = ToHmdMatrix(EffectiveWristTransform());
             var attachError = overlay.SetOverlayTransformTrackedDeviceRelative(_wrist.Handle, device, ref transform);
             _wristDevice = device;
-            _logger.LogInformation("Wrist menu attached to the {Hand} controller (device {Device}, {Result})",
+            _logger.LogDebug("Wrist menu attached to the {Hand} controller (device {Device}, {Result})",
                 _wristHand, device, attachError);
         }
 
@@ -581,43 +581,16 @@ public sealed class SteamVrService : ISteamVrService
         var headForward = Vector3.Normalize(WristMenuGeometry.TransformDirection(headMatrix, -Vector3.UnitZ));
         var visible = _wristVisibility.Update(menuPosition, menuNormal, headPosition, headForward,
             DateTime.UtcNow < _wristPointerActiveUntilUtc);
-        LogWristDiagnostics(visible);
         UpdateInteractivity(system, overlay, visible, controllerMatrix);
 
         if (visible == _wrist.IsVisible) return;
         var error = visible ? overlay.ShowOverlay(_wrist.Handle) : overlay.HideOverlay(_wrist.Handle);
+        // Debug only: this happens every time the user glances at the wrist.
         var (facing, gaze, distance) = _wristVisibility.LastMeasurement;
-        _logger.LogInformation(
+        _logger.LogDebug(
             "Wrist menu {State} (facing {Facing:F0}°, gaze {Gaze:F0}°, distance {Distance:F2} m, {Result})",
             visible ? "shown" : "hidden", facing, gaze, distance, error);
         SetPanelVisible(_wrist, visible);
-    }
-
-    /// <summary>
-    /// While the menu stays hidden, logs the closest it came to appearing every few seconds, so the
-    /// placement can be tuned from real sessions without a debugger.
-    /// </summary>
-    private void LogWristDiagnostics(bool visible)
-    {
-        var measurement = _wristVisibility.LastMeasurement;
-        if (!visible && measurement.FacingDegrees < _closestWristFacing)
-        {
-            _closestWristFacing = measurement.FacingDegrees;
-            _closestWristMeasurement = measurement;
-        }
-
-        if (DateTime.UtcNow < _nextWristDiagnosticUtc) return;
-        _nextWristDiagnosticUtc = DateTime.UtcNow + WristDiagnosticInterval;
-        if (!visible && _closestWristFacing < float.MaxValue)
-        {
-            var (facing, gaze, distance) = _closestWristMeasurement;
-            _logger.LogInformation(
-                "Wrist menu stayed hidden; closest in the last {Seconds} s: facing {Facing:F0}° (needs ≤ 55), " +
-                "gaze {Gaze:F0}° (needs ≤ 40), distance {Distance:F2} m (needs ≤ 0.75)",
-                WristDiagnosticInterval.TotalSeconds, facing, gaze, distance);
-        }
-
-        _closestWristFacing = float.MaxValue;
     }
 
     /// <summary>
@@ -790,7 +763,13 @@ public sealed class SteamVrService : ISteamVrService
         var frame = surface.UploadFrame.AsSpan(0, width * height * 4);
         if (surface.Uploader is null && !surface.UploaderFailed)
         {
-            surface.Uploader = D3D11TextureUploader.TryCreate();
+            // Use the GPU SteamVR renders on, so the texture is never copied between adapters on
+            // machines with an integrated and a dedicated GPU.
+            var adapterIndex = -1;
+            OpenVR.System.GetDXGIOutputInfo(ref adapterIndex);
+            surface.Uploader = D3D11TextureUploader.TryCreate(adapterIndex);
+            if (surface.Uploader is not null)
+                _logger.LogInformation("SteamVR wrist menu uploads on DXGI adapter {Adapter}", adapterIndex);
             if (surface.Uploader is null)
             {
                 surface.UploaderFailed = true;
@@ -847,6 +826,8 @@ public sealed class SteamVrService : ISteamVrService
         _connected = false;
         _applied = null;
         _serverProcessId = null;
+        _serverProcess?.Dispose();
+        _serverProcess = null;
         _logger.LogInformation("Disconnected from SteamVR");
     }
 
@@ -879,6 +860,31 @@ public sealed class SteamVrService : ISteamVrService
 
     private static float[] FromHmdMatrix(HmdMatrix34_t m) =>
         [m.m0, m.m1, m.m2, m.m3, m.m4, m.m5, m.m6, m.m7, m.m8, m.m9, m.m10, m.m11];
+
+    /// <summary>
+    /// Whether the SteamVR server IterVC connected to is still running. Watching that process is a cheap
+    /// handle check; listing every process (several milliseconds) is only the fallback.
+    /// </summary>
+    private bool IsServerAlive()
+    {
+        if (_serverProcess is { } process)
+        {
+            try { return !process.HasExited; }
+            catch (InvalidOperationException) { }
+        }
+
+        return _findServerProcessId() == _serverProcessId;
+    }
+
+    private static Process? OpenServerProcess(int? processId)
+    {
+        if (processId is not { } id) return null;
+        try { return Process.GetProcessById(id); }
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
 
     private static int? FindServerProcessId()
     {

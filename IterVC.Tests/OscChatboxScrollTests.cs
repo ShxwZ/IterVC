@@ -55,6 +55,25 @@ public sealed class OscChatboxScrollTests
         finally { await worker.StopAsync(); }
     }
 
+    [TestMethod]
+    public async Task PlainScrollToken_StartsScrollingPastFifteenCharacters()
+    {
+        var sessions = new MediaSessions { Current = new MediaInfo { Title = "1234567890ABCDEF", TimeInfo = "01:00 / 03:00" } };
+        var osc = new Osc();
+        var worker = new OscChatboxWorker(sessions, osc, NullLogger<OscChatboxWorker>.Instance,
+            TimeSpan.FromMilliseconds(15));
+        worker.Configure(true, "{scroll}{title}", true);
+
+        await worker.StartAsync();
+        try
+        {
+            await WaitUntilAsync(() => osc.Messages.Count >= 2);
+            Assert.AreEqual("1234567890ABCDE", osc.Messages.ElementAt(0), "16 characters do not fit in 15.");
+            Assert.AreEqual("4567890ABCDEF  ", osc.Messages.ElementAt(1));
+        }
+        finally { await worker.StopAsync(); }
+    }
+
     private static async Task WaitUntilAsync(Func<bool> condition)
     {
         var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);

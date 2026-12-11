@@ -30,7 +30,7 @@ Choose **Do not change devices** to keep this automation off.
 
 ## Wrist menu
 
-**Wrist menu** (on by default) puts a small IterVC strip, about 10 cm long, along the back of one forearm. It appears when you raise your forearm and look at it as if checking the time, and hides when you look away. Click it with the laser of your other hand; it stays up while the laser is on it.
+**Wrist menu** (on by default) puts a small round IterVC icon, about 3 cm wide, on the back of one forearm. It appears when you raise your forearm and look at it as if checking the time, and hides when you look away. Its ring turns green while routing and a red dot shows when the microphone is off. Click it with the laser of your other hand to open the menu, a strip about 10 cm long; when you look away, it folds back into the icon. While the laser is on the icon or the menu, SteamVR keeps that controller from the game, so the icon is kept small to avoid catching it by accident.
 
 It has four buttons: microphone, routing, applications mute and the active profile, which switches to the next device profile. The two side buttons on the right end unfold more next to them, stretching the menu to about 18 cm towards your hand; tap the same button again to fold it:
 

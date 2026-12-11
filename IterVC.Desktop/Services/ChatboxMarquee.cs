@@ -10,8 +10,11 @@ namespace IterVC.Desktop.Services;
 /// </summary>
 internal static partial class ChatboxMarquee
 {
-    /// <summary>About one line of the VRChat Chatbox bubble with typical text.</summary>
-    public const int DefaultWidth = 30;
+    /// <summary>
+    /// Same width as the {wave} and {flakes} bars: plain {scroll} keeps up to 15 characters still and
+    /// scrolls from the 16th on. {scroll:N} is only needed for another width.
+    /// </summary>
+    public const int DefaultWidth = 15;
     public const int MinimumWidth = 8;
 
     /// <summary>The Chatbox accepts 144 characters in total.</summary>

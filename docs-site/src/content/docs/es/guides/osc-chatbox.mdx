@@ -26,7 +26,7 @@ Use los tokens que expone la interfaz de IterVC:
 | `{title}` | Título multimedia actual proporcionado por Windows o AIMP. |
 | `{time}` | Posición y duración de la reproducción (se detiene al pausar). |
 | `{wave}` | Patrón de onda animado. |
-| `{scroll}` | No es un valor: póngalo en una línea y esa línea ocupará el ancho de una línea del chatbox (unos 30 caracteres); si su texto es más largo, se desplaza unos caracteres cada segundo. `{scroll:20}` fija el ancho en caracteres (8–144). |
+| `{scroll}` | No es un valor: póngalo en una línea y, si esa línea pasa de 15 caracteres (el ancho de `{wave}`), se desplaza unos caracteres cada segundo. Opcional: `{scroll:20}` para otro ancho (8–144). |
 
 Por ejemplo, `🎵 {title} {scroll}` mantiene los títulos largos en una sola línea que se mueve.
 

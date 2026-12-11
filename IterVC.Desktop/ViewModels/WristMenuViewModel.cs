@@ -58,6 +58,16 @@ public sealed partial class WristMenuViewModel : ViewModelBase, IDisposable
     [NotifyPropertyChangedFor(nameof(IsExpanded))]
     private WristMenuPage _page = WristMenuPage.None;
 
+    /// <summary>
+    /// Whether the menu is only a small icon. It starts that way and goes back to it whenever the menu
+    /// hides, so it takes little space on the wrist and is hard to hit by accident while playing.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsOpen))]
+    private bool _isMinimized = true;
+
+    public bool IsOpen => !IsMinimized;
+
     public bool ShowApplications => Page == WristMenuPage.Applications;
     public bool ShowMix => Page == WristMenuPage.Mix;
     public bool IsExpanded => Page != WristMenuPage.None;
@@ -83,6 +93,18 @@ public sealed partial class WristMenuViewModel : ViewModelBase, IDisposable
 
     public string AppsGainText => $"{Audio.AppsVolume:P0}";
     public string MicrophoneGainText => $"{Audio.Microphone.Boost:0.0}×";
+
+    /// <summary>Opens the menu from its icon.</summary>
+    [RelayCommand]
+    private void Open() => IsMinimized = false;
+
+    /// <summary>Folds everything back into the icon.</summary>
+    [RelayCommand]
+    public void Minimize()
+    {
+        Page = WristMenuPage.None;
+        IsMinimized = true;
+    }
 
     /// <summary>Opens the applications next to the actions, or folds them away if they are already open.</summary>
     [RelayCommand]

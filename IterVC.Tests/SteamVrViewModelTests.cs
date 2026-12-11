@@ -195,6 +195,25 @@ public sealed class SteamVrViewModelTests
         await main.DisposeAsync();
     }
 
+    [TestMethod]
+    public async Task WristMenu_StartsAsAnIconAndFoldsBackIntoIt()
+    {
+        var main = CreateMain(out _);
+        using var wrist = new WristMenuViewModel(main, new SteamVrTexts(Core.Localization.LocalizationService.Instance),
+            _ => Task.CompletedTask);
+
+        Assert.IsTrue(wrist.IsMinimized, "Only a small icon until the user opens it.");
+        wrist.OpenCommand.Execute(null);
+        Assert.IsTrue(wrist.IsOpen);
+        wrist.ShowMixPageCommand.Execute(null);
+        Assert.IsTrue(wrist.IsExpanded);
+
+        wrist.Minimize();
+        Assert.IsTrue(wrist.IsMinimized);
+        Assert.IsFalse(wrist.IsExpanded, "Minimizing also folds the applications or the mix.");
+        await main.DisposeAsync();
+    }
+
     private static void HydrateProfiles(AudioRoutingViewModel audio)
     {
         audio.RefreshDevices();

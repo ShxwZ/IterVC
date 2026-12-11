@@ -30,7 +30,7 @@ Elija **No cambiar los dispositivos** para no usar esta automatización.
 
 ## Menú en la muñeca
 
-**Menú en la muñeca** (activado por defecto) coloca una barra pequeña de IterVC, de unos 10 cm, a lo largo del dorso de un antebrazo. Aparece al levantar el antebrazo y mirarlo como para ver la hora, y se oculta al apartar la vista. Púlselo con el láser de la otra mano; mientras el láser está encima, no se oculta.
+**Menú en la muñeca** (activado por defecto) coloca un icono redondo de IterVC, de unos 3 cm, sobre el dorso de un antebrazo. Aparece al levantar el antebrazo y mirarlo como para ver la hora, y se oculta al apartar la vista. Su anillo se pone verde mientras rutea y un punto rojo indica que el micrófono está apagado. Púlselo con el láser de la otra mano para abrir el menú, una barra de unos 10 cm; al apartar la vista, vuelve a ser un icono. Mientras el láser está sobre el icono o el menú, SteamVR no pasa ese mando al juego, por eso el icono es pequeño: así es difícil tocarlo sin querer.
 
 Tiene cuatro botones: micro, ruteo, silencio de las aplicaciones y el perfil activo, que pasa al siguiente perfil de dispositivos. Los dos botones laterales del extremo derecho despliegan más opciones a su lado y alargan el menú hasta unos 18 cm hacia la mano; pulse el mismo botón otra vez para plegarlo:
 

@@ -26,6 +26,9 @@ namespace IterVC.Desktop.Services.SteamVr;
 /// </summary>
 internal sealed class VrPanelHost : IDisposable
 {
+    /// <summary>Side of the minimized wrist icon.</summary>
+    public const int WristIconSize = 120;
+
     /// <summary>Wrist menu width with only the handle, the actions and the side buttons.</summary>
     public const int WristCollapsedWidth = 432;
 

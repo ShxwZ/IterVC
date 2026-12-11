@@ -150,6 +150,8 @@ internal sealed class SteamVrCoordinator : IDisposable
         if (visible && !_settingsViewModel.WristMenuEnabled) return;
         var panel = visible ? EnsureWristPanel() : _wristPanel;
         panel?.SetVisible(visible);
+        // Looking away folds the menu back into its icon, so the next glance shows only the icon.
+        if (!visible) _wristViewModel?.Minimize();
     });
 
     private void OnPointerInput(object? sender, SteamVrPointerEvent pointer) =>
@@ -210,17 +212,19 @@ internal sealed class SteamVrCoordinator : IDisposable
         {
             _wristViewModel = new WristMenuViewModel(_main, _settingsViewModel.Texts, _runAction);
             var viewModel = _wristViewModel;
-            _wristPanel = new VrPanelHost(new WristMenuView { DataContext = viewModel },
-                VrPanelHost.WristCollapsedWidth, VrPanelHost.WristHeight,
+            var (width, height) = WristSize(viewModel);
+            _wristPanel = new VrPanelHost(new WristMenuView { DataContext = viewModel }, width, height,
                 (frame, width, height) => _service.SubmitPanelFrame(frame, width, height));
             _wristPanel.DragStarted += (_, _) => _service.BeginPanelDrag();
             _wristPanel.DragEnded += (_, _) => _service.EndPanelDrag();
             viewModel.PropertyChanged += (_, args) =>
             {
-                // Opening the applications or the mix widens the menu; closing them folds it back.
-                if (args.PropertyName == nameof(WristMenuViewModel.IsExpanded))
-                    _wristPanel?.Resize(viewModel.IsExpanded ? VrPanelHost.WristExpandedWidth : VrPanelHost.WristCollapsedWidth,
-                        VrPanelHost.WristHeight);
+                // Icon, menu, or menu with the applications or the mix: each has its own size.
+                if (args.PropertyName is nameof(WristMenuViewModel.IsExpanded) or nameof(WristMenuViewModel.IsMinimized))
+                {
+                    var (newWidth, newHeight) = WristSize(viewModel);
+                    _wristPanel?.Resize(newWidth, newHeight);
+                }
             };
         }
         catch (Exception exception)
@@ -231,6 +235,11 @@ internal sealed class SteamVrCoordinator : IDisposable
 
         return _wristPanel;
     }
+
+    private static (int Width, int Height) WristSize(WristMenuViewModel viewModel) =>
+        viewModel.IsMinimized ? (VrPanelHost.WristIconSize, VrPanelHost.WristIconSize)
+        : viewModel.IsExpanded ? (VrPanelHost.WristExpandedWidth, VrPanelHost.WristHeight)
+        : (VrPanelHost.WristCollapsedWidth, VrPanelHost.WristHeight);
 
     private void DisposeWristPanel()
     {

@@ -16,7 +16,10 @@ internal sealed unsafe class D3D11TextureUploader : IDisposable
     private const int ContextUpdateSubresourceSlot = 48;
     private const int ContextFlushSlot = 111;
 
+    private const int DriverTypeUnknown = 0;
     private const int DriverTypeHardware = 1;
+    private const int FactoryEnumAdaptersSlot = 7;
+    private static readonly Guid DxgiFactory1Id = new("770aae78-f26f-4dba-a829-253c83d1b387");
     private const uint CreateDeviceBgraSupport = 0x20;
     private const uint SdkVersion = 7;
     private const uint FormatB8G8R8A8Unorm = 87;
@@ -35,13 +38,30 @@ internal sealed unsafe class D3D11TextureUploader : IDisposable
         _context = context;
     }
 
-    /// <summary>Creates a hardware device, or returns null when Direct3D 11 is unavailable.</summary>
-    public static D3D11TextureUploader? TryCreate()
+    /// <summary>
+    /// Creates a hardware device on the given DXGI adapter (the one SteamVR renders on), falling back to the
+    /// default adapter. Returns null when Direct3D 11 is unavailable.
+    /// </summary>
+    public static D3D11TextureUploader? TryCreate(int adapterIndex = -1)
     {
         try
         {
-            var result = D3D11CreateDevice(IntPtr.Zero, DriverTypeHardware, IntPtr.Zero, CreateDeviceBgraSupport,
-                IntPtr.Zero, 0, SdkVersion, out var device, out _, out var context);
+            var adapter = adapterIndex >= 0 ? TryGetAdapter(adapterIndex) : IntPtr.Zero;
+            int result;
+            IntPtr device, context;
+            try
+            {
+                // A specific adapter requires the "unknown" driver type.
+                result = D3D11CreateDevice(adapter, adapter == IntPtr.Zero ? DriverTypeHardware : DriverTypeUnknown,
+                    IntPtr.Zero, CreateDeviceBgraSupport, IntPtr.Zero, 0, SdkVersion, out device, out _, out context);
+            }
+            finally { Release(adapter); }
+
+            if (result < 0 && adapter != IntPtr.Zero)
+            {
+                result = D3D11CreateDevice(IntPtr.Zero, DriverTypeHardware, IntPtr.Zero, CreateDeviceBgraSupport,
+                    IntPtr.Zero, 0, SdkVersion, out device, out _, out context);
+            }
             if (result < 0 || device == IntPtr.Zero || context == IntPtr.Zero)
             {
                 Release(context);
@@ -55,6 +75,18 @@ internal sealed unsafe class D3D11TextureUploader : IDisposable
         {
             return null;
         }
+    }
+
+    private static IntPtr TryGetAdapter(int index)
+    {
+        if (CreateDXGIFactory1(DxgiFactory1Id, out var factory) < 0 || factory == IntPtr.Zero) return IntPtr.Zero;
+        try
+        {
+            var enumAdapters = (delegate* unmanaged[Stdcall]<IntPtr, uint, out IntPtr, int>)
+                Slot(factory, FactoryEnumAdaptersSlot);
+            return enumAdapters(factory, (uint)index, out var adapter) >= 0 ? adapter : IntPtr.Zero;
+        }
+        finally { Release(factory); }
     }
 
     /// <summary>Uploads a tightly packed BGRA frame and returns the native texture pointer.</summary>
@@ -119,6 +151,9 @@ internal sealed unsafe class D3D11TextureUploader : IDisposable
         if (comObject == IntPtr.Zero) return;
         ((delegate* unmanaged[Stdcall]<IntPtr, uint>)Slot(comObject, ReleaseSlot))(comObject);
     }
+
+    [DllImport("dxgi.dll", ExactSpelling = true)]
+    private static extern int CreateDXGIFactory1(in Guid riid, out IntPtr factory);
 
     [DllImport("d3d11.dll", ExactSpelling = true)]
     private static extern int D3D11CreateDevice(IntPtr adapter, int driverType, IntPtr software, uint flags,

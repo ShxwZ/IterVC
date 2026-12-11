@@ -3,11 +3,11 @@
              xmlns:vm="using:IterVC.Desktop.ViewModels"
              x:Class="IterVC.Desktop.Views.Vr.WristMenuView"
              x:DataType="vm:WristMenuViewModel"
-             Width="432" Height="320"
+             Width="120" Height="120"
              FontFamily="Segoe UI, Arial"
              Background="Transparent">
 	<!--
-		Wrist menu attached to a controller: a drag handle, four icon buttons for the actions used mid-game
+		Wrist menu attached to a controller. It starts as a small icon; opened, it shows a drag handle, four icon buttons for the actions used mid-game
 		and two side buttons that unfold the audio applications or the mix next to them (the host widens the
 		panel from 432 to 800 px, about 10 to 18 cm, keeping the handle in place). The outer
 		ring turns green while routing. Same interaction rules as any in-headset view: no popups, no text
@@ -147,6 +147,23 @@
 		<Style Selector="Border.drag-handle.vr-pressed">
 			<Setter Property="Background" Value="{DynamicResource AccentBrush}" />
 		</Style>
+		<Style Selector="Button.icon">
+			<Setter Property="Width" Value="120" />
+			<Setter Property="Height" Value="120" />
+			<Setter Property="CornerRadius" Value="60" />
+			<Setter Property="BorderThickness" Value="5" />
+			<Setter Property="Padding" Value="0" />
+			<Setter Property="Background" Value="{DynamicResource AppBackgroundBrush}" />
+			<Setter Property="BorderBrush" Value="{DynamicResource BorderStrongBrush}" />
+			<Setter Property="HorizontalAlignment" Value="Left" />
+			<Setter Property="VerticalAlignment" Value="Top" />
+		</Style>
+		<Style Selector="Button.icon.routing">
+			<Setter Property="BorderBrush" Value="{DynamicResource SuccessBrush}" />
+		</Style>
+		<Style Selector="Button.icon.vr-hover">
+			<Setter Property="BorderBrush" Value="{DynamicResource TextStrongBrush}" />
+		</Style>
 		<Style Selector="Border.watch-face">
 			<Setter Property="BorderBrush" Value="{DynamicResource BorderStrongBrush}" />
 		</Style>
@@ -155,7 +172,20 @@
 		</Style>
 	</UserControl.Styles>
 
-	<Border Classes="watch-face" Classes.routing="{Binding IsRouting}"
+	<Panel>
+	<!-- Minimized: a small round icon (about 2.7 cm). Tap it to open the menu. -->
+	<Button Classes="watch icon" Classes.routing="{Binding IsRouting}" IsVisible="{Binding IsMinimized}"
+	        Command="{Binding OpenCommand}">
+		<Panel Width="110" Height="110">
+			<Image Source="/Assets/logo_ivc3.png" Width="58" Height="58"
+			       HorizontalAlignment="Center" VerticalAlignment="Center" />
+			<Ellipse Width="24" Height="24" Margin="0,10,10,0" HorizontalAlignment="Right" VerticalAlignment="Top"
+			         Fill="{DynamicResource DangerBrush}" Stroke="{DynamicResource AppBackgroundBrush}"
+			         StrokeThickness="3" IsVisible="{Binding !IsMicrophoneEnabled}" />
+		</Panel>
+	</Button>
+
+	<Border Classes="watch-face" Classes.routing="{Binding IsRouting}" IsVisible="{Binding IsOpen}"
 	        CornerRadius="48" BorderThickness="5" Padding="14"
 	        Background="{DynamicResource AppBackgroundBrush}">
 		<Grid ColumnDefinitions="48,12,256,12,*,Auto,56">
@@ -285,4 +315,5 @@
 			</Grid>
 		</Grid>
 	</Border>
+	</Panel>
 </UserControl>
