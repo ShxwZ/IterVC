@@ -109,6 +109,16 @@ The audio engine responsible for:
 - Audio resampling and normalization
 - Real-time mixing using NAudio
 
+### IterVC.SteamVR
+
+Optional SteamVR integration built on Valve's OpenVR SDK (see `ThirdParty/OpenVR`):
+
+- SteamVR session detection (IterVC never starts SteamVR)
+- Startup overlay registration and controller actions (SteamVR Input)
+- A watch-sized IterVC menu on the wrist
+
+It is idle, and the OpenVR library is never loaded, unless the user enables the integration.
+
 ### IterVC.Desktop
 
 The Avalonia UI frontend containing:

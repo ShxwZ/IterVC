@@ -9,6 +9,8 @@ using IterVC.Desktop.Services;
 using Microsoft.Extensions.Logging;
 using Avalonia.Threading;
 using IterVC.Core.Interfaces;
+using IterVC.Core.SteamVr;
+using IterVC.Desktop.Services.SteamVr;
 
 namespace IterVC.Desktop;
 
@@ -35,6 +37,7 @@ public sealed class App : Application
             var mainViewModel = Program.AppHost.Services.GetRequiredService<MainViewModel>();
             var mainWindow = new MainWindow { DataContext = mainViewModel };
             DesktopLifecycleCoordinator? lifecycle = null;
+            SteamVrCoordinator? steamVr = null;
             var globalHotkey = Program.AppHost.Services.GetRequiredService<IGlobalHotkeyService>();
             var hotkeyActionGate = new SemaphoreSlim(1, 1);
             var hotkeyActionsStopping = new CancellationTokenSource();
@@ -57,7 +60,8 @@ public sealed class App : Application
                             + x.Value)));
             }
 
-            globalHotkey.Pressed += (_, action) => Avalonia.Threading.Dispatcher.UIThread.Post(async () =>
+            // Global hotkeys, SteamVR controller actions and the SteamVR panel share one serialized path.
+            async Task RunHotkeyActionAsync(HotkeyAction action)
             {
                 try
                 {
@@ -79,7 +83,10 @@ public sealed class App : Application
                     finally { hotkeyActionGate.Release(); }
                 }
                 catch (OperationCanceledException) { }
-            });
+            }
+
+            globalHotkey.Pressed += (_, action) =>
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = RunHotkeyActionAsync(action));
             globalHotkey.Failed += (_, error) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
                 mainViewModel.Settings.Hotkeys.RegistrationStatus =
                     string.Format(mainViewModel.Texts.HotkeyRegistrationFailed, error));
@@ -92,8 +99,9 @@ public sealed class App : Application
                     await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
                     {
                         ConfigureHotkeys();
-                        if (!LaunchOptions.IsWindowsStartup || !Program.AppHost.Services
-                                .GetRequiredService<ISettingsService>().Current.StartHiddenOnWindowsStartup)
+                        StartSteamVr();
+                        if (LaunchOptions.ShouldShowWindowAfterStartup(Program.AppHost.Services
+                                .GetRequiredService<ISettingsService>().Current.StartHiddenOnWindowsStartup))
                             mainWindow.Show();
                     });
                     logger.LogInformation("Application initialization completed");
@@ -109,6 +117,28 @@ public sealed class App : Application
                 }
             }
 
+            void StartSteamVr()
+            {
+                if (mainViewModel.Settings.SteamVr is not { } steamVrSettings) return;
+                try
+                {
+                    var services = Program.AppHost.Services;
+                    steamVr = new SteamVrCoordinator(
+                        services.GetRequiredService<ISteamVrService>(),
+                        mainViewModel,
+                        steamVrSettings,
+                        services.GetRequiredService<ISettingsService>(),
+                        RunHotkeyActionAsync,
+                        services.GetRequiredService<ILogger<SteamVrCoordinator>>());
+                    steamVr.Start();
+                }
+                catch (Exception exception)
+                {
+                    // The optional VR integration must never prevent the app from starting.
+                    logger.LogError(exception, "Could not start the SteamVR integration");
+                }
+            }
+
             async Task ExitAsync()
             {
                 if (Interlocked.Exchange(ref _exitStarted, 1) != 0) return;
@@ -116,6 +146,7 @@ public sealed class App : Application
                 try
                 {
                     lifecycle?.Dispose();
+                    steamVr?.Dispose();
                     hotkeyActionsStopping.Cancel();
                     globalHotkey.Dispose();
                     await mainViewModel.DisposeAsync();

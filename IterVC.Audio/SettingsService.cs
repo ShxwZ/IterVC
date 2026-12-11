@@ -59,6 +59,8 @@ public sealed class SettingsService : ISettingsService
         catch (Exception ex)
         {
             _logger.LogError(ex, "No se pudo cargar settings.json, se usará configuración por defecto");
+            // The next save would overwrite the unreadable file with defaults: keep a copy first.
+            TryBackupUnreadableFile();
             Current = new AppSettings();
             return Current;
         }
@@ -110,7 +112,36 @@ public sealed class SettingsService : ISettingsService
         {
             await JsonSerializer.SerializeAsync(stream, Current, JsonOptions, cancellationToken);
         }
-        File.Copy(tmpPath, _filePath, overwrite: true);
-        File.Delete(tmpPath);
+
+        // Swap the finished temp file in one step so a crash mid-save can never leave
+        // a truncated settings.json behind.
+        try
+        {
+            if (File.Exists(_filePath))
+                File.Replace(tmpPath, _filePath, destinationBackupFileName: null);
+            else
+                File.Move(tmpPath, _filePath);
+        }
+        catch (Exception ex) when (ex is IOException or PlatformNotSupportedException or UnauthorizedAccessException)
+        {
+            _logger.LogDebug(ex, "Atomic settings replacement failed; falling back to copy");
+            File.Copy(tmpPath, _filePath, overwrite: true);
+            File.Delete(tmpPath);
+        }
+    }
+
+    private void TryBackupUnreadableFile()
+    {
+        try
+        {
+            if (!File.Exists(_filePath)) return;
+            var backupPath = _filePath + ".corrupt-" + DateTime.UtcNow.ToString("yyyyMMddHHmmss");
+            File.Copy(_filePath, backupPath, overwrite: false);
+            _logger.LogWarning("Se guardó una copia del settings.json ilegible en {BackupPath}", backupPath);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "No se pudo crear la copia del settings.json ilegible");
+        }
     }
 }

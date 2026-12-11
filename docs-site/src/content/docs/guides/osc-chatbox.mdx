@@ -24,8 +24,19 @@ Use the tokens exposed by the IterVC interface:
 | Token | Value |
 | --- | --- |
 | `{title}` | Current media title reported by Windows or AIMP. |
+| `{song}` | Song title only. |
+| `{artist}` | Artist only; empty when the player does not report one. |
+| `{album}` | Album; empty when the player does not report one. |
+| `{app}` | Playing app, such as Spotify, Chrome or AIMP. |
+| `{position}`, `{duration}`, `{remaining}` | Position, length and time left on their own (`03:07`, `-01:12`). |
+| `{progress}` | A 10-character progress bar: `━━━━●─────`. Empty (`──────────`) when the length is unknown, such as live streams. |
 | `{time}` | Current media playback position and duration (frozen when paused). |
 | `{wave}` | Animated wave pattern. |
+| `{scroll}` | Not a value: put it on a line and, when that line does not fit one Chatbox line (about 28 characters), it scrolls a few characters every second. Optional: `{scroll:20}` for another width (8–144). |
+
+For example, `🎵 {title} {scroll}` keeps long song titles on one moving line.
+
+The Chatbox shows at most 144 characters: IterVC cuts longer messages at the end, never in the middle of an emoji. BPM, key and similar data are not available: Windows does not report them, and Spotify closed that part of its web API to new apps.
 
 Example:
 

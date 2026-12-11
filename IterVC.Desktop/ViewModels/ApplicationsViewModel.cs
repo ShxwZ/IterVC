@@ -212,7 +212,17 @@ public sealed partial class ApplicationsViewModel : ViewModelBase, IDisposable
             ref _automaticRefreshCancellation,
             nextCancellation);
 
-        previousCancellation?.Cancel();
+        try
+        {
+            previousCancellation?.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // The previous debounce finished and disposed its source between the exchange
+            // and this call. It has nothing left to cancel, and this change must still
+            // schedule a refresh, so do not let the exception drop the notification.
+        }
+
         _ = DebounceAutomaticRefreshAsync(nextCancellation);
     }
 

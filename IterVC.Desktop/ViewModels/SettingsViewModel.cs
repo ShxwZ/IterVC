@@ -20,7 +20,8 @@ public sealed class SettingsViewModel : ViewModelBase
     }
 
     internal SettingsViewModel(LanguageViewModel language, HotkeysViewModel hotkeys,
-        UpdateViewModel updates, TraySettingsViewModel tray, DiagnosticsViewModel? diagnostics, StartupSettingsViewModel? startup)
+        UpdateViewModel updates, TraySettingsViewModel tray, DiagnosticsViewModel? diagnostics, StartupSettingsViewModel? startup,
+        SteamVrSettingsViewModel? steamVr = null)
     {
         Language = language;
         Hotkeys = hotkeys;
@@ -28,6 +29,7 @@ public sealed class SettingsViewModel : ViewModelBase
         Diagnostics = diagnostics;
         Tray = tray;
         Startup = startup;
+        SteamVr = steamVr;
     }
 
     public LanguageViewModel Language { get; }
@@ -36,6 +38,7 @@ public sealed class SettingsViewModel : ViewModelBase
     public DiagnosticsViewModel? Diagnostics { get; }
     public TraySettingsViewModel? Tray { get; }
     public StartupSettingsViewModel? Startup { get; }
+    public SteamVrSettingsViewModel? SteamVr { get; }
 
     public async Task StopAsync()
     {

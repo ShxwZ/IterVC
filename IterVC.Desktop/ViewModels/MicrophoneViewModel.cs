@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using IterVC.Core.Helpers;
 using IterVC.Core.Interfaces;
 using IterVC.Core.Models;
 using IterVC.Core.Settings;
@@ -37,7 +38,26 @@ public sealed partial class MicrophoneViewModel : ViewModelBase
     [ObservableProperty] private AudioDeviceInfo? _selectedDevice;
     [ObservableProperty] private bool _isEnabled = true;
     [ObservableProperty] private bool _monitor;
-    [ObservableProperty] private float _boost = 1f;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BoostDb))]
+    private float _boost = 1f;
+
+    public const float BoostMinimumDb = -6f;
+    public const float BoostMaximumDb = 18f;
+    public const float BoostMinimum = 0.5f;
+
+    /// <summary>Highest microphone gain: 8x (about +18 dB), for quiet microphones. The bus limiter keeps it from clipping.</summary>
+    public const float BoostMaximum = 8f;
+
+    /// <summary>
+    /// Slider position for <see cref="Boost"/> in dB (0.5x at the left end, 8x at the right end).
+    /// The setting stays a linear multiplier.
+    /// </summary>
+    public float BoostDb
+    {
+        get => GainMath.LinearToDb(Boost, BoostMinimumDb, BoostMaximumDb);
+        set => Boost = GainMath.SliderDbToLinear(value, BoostMinimumDb, BoostMaximumDb, BoostMinimum, BoostMaximum);
+    }
 
     public async Task HydrateAsync(AppSettings settings, CancellationToken cancellationToken = default)
     {
@@ -83,6 +103,43 @@ public sealed partial class MicrophoneViewModel : ViewModelBase
                 ?? InputDevices.FirstOrDefault(device => device.IsDefault);
         }
         finally { _refreshing = false; }
+    }
+
+    /// <summary>
+    /// Restarts microphone capture when it is enabled but no longer running, which happens
+    /// after the device is unplugged and plugged back in. Does nothing while capture is
+    /// healthy, so unrelated device notifications never interrupt the signal.
+    /// </summary>
+    public Task RecoverCaptureAsync()
+    {
+        if (Volatile.Read(ref _stopped) != 0 || _hydrating || !IsEnabled || _microphone.IsCapturing)
+            return Task.CompletedTask;
+
+        var deviceId = SelectedDevice?.Id;
+        if (deviceId is null)
+            return Task.CompletedTask;
+
+        QueueTransition(async () =>
+        {
+            // Another queued transition may already have restarted capture.
+            if (!IsEnabled || _microphone.IsCapturing) return;
+
+            try
+            {
+                await _microphone.StartAsync(deviceId, _lifetimeCancellation.Token);
+                _logger.LogInformation("Microphone capture recovered on device {DeviceId}", deviceId);
+            }
+            catch (OperationCanceledException) when (_lifetimeCancellation.IsCancellationRequested) { }
+            catch (Exception exception)
+            {
+                // Keep the user's enabled state: the device may simply not be back yet,
+                // and the next device notification retries.
+                _logger.LogWarning(exception,
+                    "Could not recover microphone capture on device {DeviceId}", deviceId);
+            }
+        }, "recover microphone capture");
+
+        lock (_taskLock) return _transitionTask;
     }
 
     [RelayCommand]

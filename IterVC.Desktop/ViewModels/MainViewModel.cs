@@ -74,6 +74,10 @@ public sealed class MainViewModel : ViewModelBase, IAsyncDisposable
 
             await Audio.HydrateAsync(settings, cancellationToken);
             await Audio.Microphone.HydrateAsync(settings, cancellationToken);
+            // Profiles compare against all three device selections, so they load after the microphone.
+            Audio.Profiles.Hydrate(settings);
+            // The SteamVR profile picker lists the profiles, so it loads after them.
+            Settings.SteamVr?.Hydrate(settings);
             Audio.NoiseGate.Hydrate(settings);
             await OscChatbox.HydrateAsync(settings, cancellationToken);
             Settings.Updates.HydrateForStartup(settings);
@@ -97,6 +101,9 @@ public sealed class MainViewModel : ViewModelBase, IAsyncDisposable
         {
             Audio.RefreshDevices();
             Audio.Microphone.RefreshDevices();
+            // A microphone that was unplugged and reconnected is no longer being captured:
+            // restart it. This is a no-op while capture is healthy.
+            await Audio.Microphone.RecoverCaptureAsync();
             // Device enumeration alone is insufficient after a spatial-audio format
             // change: existing process-loopback clients retain their original format.
             await Applications.RestartCapturedSourcesAsync(_lifetimeCancellation.Token);

@@ -1,12 +1,28 @@
-﻿<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui"
 			 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 			 xmlns:vm="using:IterVC.Desktop.ViewModels"
 			 xmlns:views="using:IterVC.Desktop.Views"
 			 xmlns:controls="using:IterVC.Desktop.Views.Controls"
+			 xmlns:sys="using:System"
 			 x:Class="IterVC.Desktop.Views.SettingsPanel"
 			 x:DataType="vm:MainViewModel">
 	<UserControl.Resources>
 		<StreamGeometry x:Key="ClearShortcutIcon">M9,3V4H4V6H5V21A2,2 0 0,0 7,23H17A2,2 0 0,0 19,21V6H20V4H15V3H9M7,6H17V21H7V6M9,8V19H11V8H9M13,8V19H15V8H13Z</StreamGeometry>
+		<StreamGeometry x:Key="ProfileAddIcon">M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z</StreamGeometry>
+		<StreamGeometry x:Key="ProfileRenameIcon">M20.71,7.04C21.1,6.65 21.1,6 20.71,5.63L18.37,3.29C18,2.9 17.35,2.9 16.96,3.29L15.12,5.12L18.87,8.87M3,17.25V21H6.75L17.81,9.93L14.06,6.18L3,17.25Z</StreamGeometry>
+		<!-- Icons live in templates so their geometry is only built when the button is rendered. -->
+		<DataTemplate x:Key="ProfileNewContent" x:DataType="sys:String">
+			<StackPanel Orientation="Horizontal" Spacing="6">
+				<PathIcon Data="{StaticResource ProfileAddIcon}" Width="12" Height="12" />
+				<TextBlock Text="{Binding}" VerticalAlignment="Center" />
+			</StackPanel>
+		</DataTemplate>
+		<DataTemplate x:Key="ProfileRenameContent" x:DataType="sys:String">
+			<PathIcon Data="{StaticResource ProfileRenameIcon}" />
+		</DataTemplate>
+		<DataTemplate x:Key="ProfileDeleteContent" x:DataType="sys:String">
+			<PathIcon Data="{StaticResource ClearShortcutIcon}" />
+		</DataTemplate>
 	</UserControl.Resources>
 	<UserControl.Styles>
 		<Style Selector="Button.hotkey-record">
@@ -72,15 +88,78 @@
 		<Style Selector="Expander /template/ ToggleButton:pressed">
 			<Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
 		</Style>
+		<Style Selector="Button.profile-action">
+			<Setter Property="Padding" Value="12,0" />
+			<Setter Property="Height" Value="32" />
+		</Style>
+		<Style Selector="Button.profile-icon">
+			<Setter Property="Width" Value="32" />
+			<Setter Property="Height" Value="32" />
+			<Setter Property="Padding" Value="8" />
+			<Setter Property="HorizontalContentAlignment" Value="Center" />
+		</Style>
+		<Style Selector="Button.profile-icon PathIcon">
+			<Setter Property="Width" Value="14" />
+			<Setter Property="Height" Value="14" />
+		</Style>
+		<Style Selector="Button.profile-delete:pointerover">
+			<Setter Property="Background" Value="{DynamicResource DangerSurfaceBrush}" />
+			<Setter Property="Foreground" Value="{DynamicResource DangerTextBrush}" />
+		</Style>
+		<Style Selector="Button.profile-action:disabled, Button.profile-icon:disabled">
+			<Setter Property="Opacity" Value="0.45" />
+		</Style>
+		<Style Selector="TextBlock.profile-device">
+			<Setter Property="FontSize" Value="10" />
+			<Setter Property="TextTrimming" Value="CharacterEllipsis" />
+			<Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+		</Style>
+		<Style Selector="TextBlock.profile-device.differs">
+			<Setter Property="Foreground" Value="{DynamicResource WarningTextBrush}" />
+		</Style>
+		<Style Selector="TextBlock.profile-device.missing">
+			<Setter Property="Foreground" Value="{DynamicResource DangerTextBrush}" />
+		</Style>
 	</UserControl.Styles>
 	<Border Background="{DynamicResource SurfaceBaseBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
 			BorderThickness="1" CornerRadius="8" Padding="16">
 		<TabControl x:Name="SettingsTabs">
+			<!--
+				One row of tabs at any window width: the headers sit in a horizontal stack and, when they do not
+				fit (narrow window or longer translations), the row scales down slightly instead of wrapping.
+			-->
+			<TabControl.ItemsPanel>
+				<ItemsPanelTemplate>
+					<StackPanel Orientation="Horizontal" />
+				</ItemsPanelTemplate>
+			</TabControl.ItemsPanel>
+			<TabControl.Template>
+				<ControlTemplate TargetType="TabControl">
+					<Border Background="{TemplateBinding Background}"
+					        BorderBrush="{TemplateBinding BorderBrush}"
+					        BorderThickness="{TemplateBinding BorderThickness}"
+					        CornerRadius="{TemplateBinding CornerRadius}">
+						<DockPanel>
+							<Viewbox DockPanel.Dock="Top" Stretch="Uniform" StretchDirection="DownOnly"
+							         HorizontalAlignment="Left">
+								<ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+							</Viewbox>
+							<ContentPresenter Name="PART_SelectedContentHost"
+							                  Margin="{TemplateBinding Padding}"
+							                  Content="{TemplateBinding SelectedContent}"
+							                  ContentTemplate="{TemplateBinding SelectedContentTemplate}"
+							                  HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+							                  VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+						</DockPanel>
+					</Border>
+				</ControlTemplate>
+			</TabControl.Template>
 
 			<!-- PESTAÑA 1: Dispositivos de Audio -->
 			<TabItem Header="{Binding Texts.CardDevicesTitle}">
 				<ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
 					<StackPanel Spacing="12" Margin="0,4,8,8">
+
 						<StackPanel Spacing="4">
 							<TextBlock Text="{Binding Texts.DeviceReference}"
 									   Classes="label" />
@@ -113,6 +192,122 @@
 								IsActive="{Binding Audio.Meters.MicrophoneOutput.IsActive}" />
 						</StackPanel>
 
+						<!-- Perfiles: guardan y restauran la combinación de referencia, cable y micrófono de arriba -->
+						<Border Background="{DynamicResource SurfaceRaisedBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
+								BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,4,0,0">
+							<StackPanel Spacing="8">
+								<Grid ColumnDefinitions="*,Auto">
+									<TextBlock Text="{Binding Audio.Profiles.Texts.Title}"
+											   Classes="label" VerticalAlignment="Center" />
+									<Border Grid.Column="1" Background="{DynamicResource WarningSurfaceBrush}"
+											BorderBrush="{DynamicResource WarningBorderBrush}" BorderThickness="1"
+											CornerRadius="10" Padding="8,2"
+											IsVisible="{Binding Audio.Profiles.IsSelectedProfileModified}">
+										<TextBlock Text="{Binding Audio.Profiles.Texts.Modified}"
+												   Foreground="{DynamicResource WarningTextBrush}"
+												   FontSize="9.5" FontWeight="Bold" />
+									</Border>
+								</Grid>
+
+								<!-- Selector y acciones -->
+								<Grid ColumnDefinitions="*,Auto,Auto,Auto" IsVisible="{Binding Audio.Profiles.IsIdle}">
+									<ComboBox HorizontalAlignment="Stretch"
+											  ItemsSource="{Binding Audio.Profiles.Profiles}"
+											  SelectedItem="{Binding Audio.Profiles.SelectedProfile}"
+											  PlaceholderText="{Binding Audio.Profiles.Texts.Placeholder}" />
+									<Button Grid.Column="1" Margin="6,0,0,0" Classes="secondary profile-action"
+											ToolTip.Tip="{Binding Audio.Profiles.Texts.NewTooltip}"
+											Content="{Binding Audio.Profiles.Texts.New}"
+											ContentTemplate="{StaticResource ProfileNewContent}"
+											Command="{Binding Audio.Profiles.BeginNewCommand}" />
+									<Button Grid.Column="2" Margin="6,0,0,0" Classes="secondary profile-icon"
+											ToolTip.Tip="{Binding Audio.Profiles.Texts.Rename}"
+											Command="{Binding Audio.Profiles.BeginRenameCommand}"
+											IsEnabled="{Binding Audio.Profiles.HasSelectedProfile}"
+											Content="{Binding Audio.Profiles.Texts.Rename}"
+											ContentTemplate="{StaticResource ProfileRenameContent}" />
+									<Button Grid.Column="3" Margin="6,0,0,0" Classes="secondary profile-icon profile-delete"
+											ToolTip.Tip="{Binding Audio.Profiles.Texts.Delete}"
+											Command="{Binding Audio.Profiles.BeginDeleteCommand}"
+											IsEnabled="{Binding Audio.Profiles.HasSelectedProfile}"
+											Content="{Binding Audio.Profiles.Texts.Delete}"
+											ContentTemplate="{StaticResource ProfileDeleteContent}" />
+								</Grid>
+
+								<!-- Resumen del perfil: qué guarda, qué falta y qué difiere de la selección actual -->
+								<StackPanel Spacing="6" IsVisible="{Binding Audio.Profiles.ShowSummary}">
+									<ItemsControl ItemsSource="{Binding Audio.Profiles.SelectedProfileDevices}">
+										<ItemsControl.ItemTemplate>
+											<DataTemplate x:DataType="vm:DeviceProfileDeviceRow">
+												<Grid ColumnDefinitions="78,*" Margin="0,1">
+													<TextBlock Text="{Binding Kind}" FontSize="10"
+															   Foreground="{DynamicResource TextMutedBrush}" />
+													<TextBlock Grid.Column="1" Classes="profile-device"
+															   Classes.differs="{Binding DiffersFromCurrent}"
+															   Classes.missing="{Binding IsMissing}"
+															   Text="{Binding Name}" ToolTip.Tip="{Binding Name}" />
+												</Grid>
+											</DataTemplate>
+										</ItemsControl.ItemTemplate>
+									</ItemsControl>
+									<Button Classes="primary profile-action" HorizontalAlignment="Left"
+											Content="{Binding Audio.Profiles.Texts.Update}"
+											ToolTip.Tip="{Binding Audio.Profiles.Texts.UpdateTooltip}"
+											Command="{Binding Audio.Profiles.UpdateSelectedCommand}"
+											IsVisible="{Binding Audio.Profiles.IsSelectedProfileModified}" />
+								</StackPanel>
+
+								<!-- Editor en línea: crear o renombrar -->
+								<StackPanel x:Name="ProfileEditor" Spacing="6" IsVisible="{Binding Audio.Profiles.IsEditing}">
+									<TextBlock Text="{Binding Audio.Profiles.EditorTitle}" FontSize="10" FontWeight="SemiBold"
+											   Foreground="{DynamicResource TextSecondaryBrush}" />
+									<Grid ColumnDefinitions="*,Auto,Auto">
+										<TextBox x:Name="ProfileNameBox"
+												 Text="{Binding Audio.Profiles.EditName}"
+												 Watermark="{Binding Audio.Profiles.Texts.NamePlaceholder}"
+												 MaxLength="{Binding Audio.Profiles.MaxNameLength}"
+												 KeyDown="OnProfileNameKeyDown" />
+										<Button Grid.Column="1" Margin="6,0,0,0" Classes="primary profile-action"
+												Content="{Binding Audio.Profiles.Texts.Save}"
+												Command="{Binding Audio.Profiles.ConfirmEditCommand}" />
+										<Button Grid.Column="2" Margin="6,0,0,0" Classes="secondary profile-action"
+												Content="{Binding Audio.Profiles.Texts.Cancel}"
+												Command="{Binding Audio.Profiles.CancelEditCommand}" />
+									</Grid>
+									<TextBlock Text="{Binding Audio.Profiles.NameError}" FontSize="10" TextWrapping="Wrap"
+											   Foreground="{DynamicResource DangerTextBrush}"
+											   IsVisible="{Binding Audio.Profiles.HasNameError}" />
+									<TextBlock Text="{Binding Audio.Profiles.Texts.EditorHint}" FontSize="9.5"
+											   Foreground="{DynamicResource TextMutedBrush}"
+											   IsVisible="{Binding !Audio.Profiles.HasNameError}" />
+								</StackPanel>
+
+								<!-- Confirmación de borrado -->
+								<Border Background="{DynamicResource DangerSurfaceBrush}" BorderBrush="{DynamicResource DangerBorderBrush}"
+										BorderThickness="1" CornerRadius="6" Padding="10,8"
+										IsVisible="{Binding Audio.Profiles.IsConfirmingDelete}">
+									<Grid ColumnDefinitions="*,Auto,Auto">
+										<TextBlock Text="{Binding Audio.Profiles.DeleteConfirmationText}" FontSize="11"
+												   TextWrapping="Wrap" VerticalAlignment="Center"
+												   Foreground="{DynamicResource DangerTextBrush}" />
+										<Button Grid.Column="1" Margin="8,0,0,0" Classes="danger profile-action"
+												Content="{Binding Audio.Profiles.Texts.Delete}"
+												Command="{Binding Audio.Profiles.ConfirmDeleteCommand}" />
+										<Button Grid.Column="2" Margin="6,0,0,0" Classes="secondary profile-action"
+												Content="{Binding Audio.Profiles.Texts.Cancel}"
+												Command="{Binding Audio.Profiles.CancelDeleteCommand}" />
+									</Grid>
+								</Border>
+
+								<TextBlock Text="{Binding Audio.Profiles.StatusMessage}" FontSize="10"
+										   Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap"
+										   IsVisible="{Binding Audio.Profiles.StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+								<TextBlock Text="{Binding Audio.Profiles.Texts.Help}" FontSize="9.5"
+										   Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"
+										   IsVisible="{Binding !Audio.Profiles.HasProfiles}" />
+							</StackPanel>
+						</Border>
+
 						<!-- Nota Informativa de Audio Espacial -->
 						<StackPanel Spacing="2" Margin="0,8,0,0" Opacity="0.7">
 							<TextBlock Text="{Binding Texts.CardSpatialTitle}"
@@ -138,30 +333,39 @@
 								<Grid ColumnDefinitions="*,Auto">
 									<TextBlock Text="{Binding Texts.MixAppsGain}"
 											   Classes="label" VerticalAlignment="Center" />
-									<TextBlock Grid.Column="1"
-											   Text="{Binding Audio.AppsVolume, StringFormat={}{0:P0}}"
-											   FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" />
+									<StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+										<TextBlock Text="{Binding Audio.AppsGainDb, StringFormat={}{0:+0.0;-0.0;0.0} dB}"
+												   FontSize="10" VerticalAlignment="Center"
+												   Foreground="{DynamicResource TextMutedBrush}" />
+										<TextBlock Text="{Binding Audio.AppsVolume, StringFormat={}{0:P0}}"
+												   FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" />
+									</StackPanel>
 								</Grid>
-								<Slider Minimum="0" Maximum="3" Value="{Binding Audio.AppsVolume}"
-										TickFrequency="0.05" IsSnapToTickEnabled="True" />
+								<!-- Moves in dB: equal steps sound like equal changes. Left end mutes, right end is 300 %. -->
+								<Slider Minimum="-40" Maximum="9.5" Value="{Binding Audio.AppsGainDb}"
+										SmallChange="0.5" LargeChange="3" />
 								<TextBlock Text="{Binding Texts.MixAppsGainHelp}" FontSize="9.5"
 										   Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" />
 							</StackPanel>
 						</Border>
 
-						<!-- Slider MicrÃ³fono -->
+						<!-- Slider Micrófono -->
 						<Border Background="{DynamicResource SurfaceRaisedBrush}" CornerRadius="6" Padding="10,8">
 							<StackPanel Spacing="5">
 								<Grid ColumnDefinitions="*,Auto">
 									<TextBlock Text="{Binding Texts.MixAppsBoost}"
 											   Classes="label" VerticalAlignment="Center" />
-									<TextBlock Grid.Column="1"
-											   Text="{Binding Audio.Microphone.Boost, StringFormat={}{0:F2}x}"
-											   FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" />
+									<StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+										<TextBlock Text="{Binding Audio.Microphone.BoostDb, StringFormat={}{0:+0.0;-0.0;0.0} dB}"
+												   FontSize="10" VerticalAlignment="Center"
+												   Foreground="{DynamicResource TextMutedBrush}" />
+										<TextBlock Text="{Binding Audio.Microphone.Boost, StringFormat={}{0:F2}x}"
+												   FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" />
+									</StackPanel>
 								</Grid>
-								<Slider Minimum="0.5" Maximum="3"
-										Value="{Binding Audio.Microphone.Boost}" TickFrequency="0.05"
-										IsSnapToTickEnabled="True" />
+								<!-- Moves in dB, from 0.5x (-6 dB) to 3x (+9.5 dB). -->
+								<Slider Minimum="-6" Maximum="18" Value="{Binding Audio.Microphone.BoostDb}"
+										SmallChange="0.5" LargeChange="3" />
 								<TextBlock Text="{Binding Texts.MixAppsBoostHelp}" FontSize="9.5"
 										   Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" />
 							</StackPanel>
@@ -177,12 +381,8 @@
 			<TabItem Header="{Binding Texts.NoiseGateTitle}">
 				<ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
 					<StackPanel Spacing="12" Margin="0,4,8,8">
-						<Border Background="{DynamicResource SurfaceRaisedBrush}" CornerRadius="6" Padding="10,8">
-							<StackPanel Spacing="5">
-								<CheckBox Content="{Binding Texts.NoiseSuppressionEnable}"
-								          IsChecked="{Binding Audio.NoiseGate.NoiseSuppressionEnabled}" />
-							</StackPanel>
-						</Border>
+						<CheckBox Content="{Binding Texts.NoiseSuppressionEnable}"
+								  IsChecked="{Binding Audio.NoiseGate.NoiseSuppressionEnabled}" />
 
 						<CheckBox Content="{Binding Texts.NoiseGateEnable}"
 								  IsChecked="{Binding Audio.NoiseGate.IsEnabled}" />
@@ -288,7 +488,7 @@
 											   TextWrapping="Wrap" />
 								</StackPanel>
 
-								<!-- LÃ­Â­nea divisora sutil -->
+								<!-- Línea divisora sutil -->
 								<Rectangle Height="1" Fill="{DynamicResource BorderSubtleBrush}" Margin="0,2" />
 
 								<!-- Control: Release -->
@@ -330,34 +530,180 @@
 						<StackPanel Spacing="6" IsEnabled="{Binding OscChatbox.IsEnabled}">
 							<TextBlock Text="{Binding Texts.OscTemplateLabel}"
 									   Classes="label" />
-							<TextBox Text="{Binding OscChatbox.Template}"
+							<TextBox x:Name="OscTemplateBox"
+									 Text="{Binding OscChatbox.Template}"
 									 Watermark="{Binding Texts.OscTemplateWatermark}"
-									 Height="75"
+									 Height="112"
 									 TextWrapping="Wrap"
 									 AcceptsReturn="True"
 									 VerticalContentAlignment="Top"
+									 FontFamily="Cascadia Mono, Consolas, monospace"
 									 FontSize="12" />
-							<TextBlock Text="{Binding Texts.OscTemplateTokens}"
-									   FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}"
-									   FontSize="10" Margin="0,4,0,0" />
-							<StackPanel Spacing="5">
-								<Grid ColumnDefinitions="52,*">
-									<TextBlock Text="{}{title}" FontSize="10"
-											   FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"
-											   VerticalAlignment="Center" />
-									<TextBlock Grid.Column="1" Text="{Binding Texts.OscTokenTitleDescription}"
-											   FontSize="10" Foreground="{DynamicResource TextMutedBrush}"
-											   TextWrapping="Wrap" VerticalAlignment="Center" />
-								</Grid>
-								<Grid ColumnDefinitions="52,*">
-									<TextBlock Text="{}{time}" FontSize="10"
-											   FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"
-											   VerticalAlignment="Center" />
-									<TextBlock Grid.Column="1" Text="{Binding Texts.OscTokenTimeDescription}"
-											   FontSize="10" Foreground="{DynamicResource TextMutedBrush}"
-											   TextWrapping="Wrap" VerticalAlignment="Center" />
-								</Grid>
+							<StackPanel Spacing="2" Margin="0,6,0,0">
+								<TextBlock Text="{Binding Texts.OscTemplateTokens}"
+										   FontWeight="Bold" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" />
+								<TextBlock Text="{Binding Texts.OscTokenInsertHint}" FontSize="10.5" TextWrapping="Wrap"
+										   Foreground="{DynamicResource TextMutedBrush}" />
 							</StackPanel>
+							<Border Background="{DynamicResource SurfaceRaisedBrush}" CornerRadius="8" Padding="12,4,12,12">
+								<StackPanel Spacing="7" Grid.IsSharedSizeScope="True">
+									<StackPanel.Styles>
+										<Style Selector="Button.token">
+											<Setter Property="FontFamily" Value="Cascadia Mono, Consolas, monospace" />
+											<Setter Property="FontSize" Value="11.5" />
+											<Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+											<Setter Property="Background" Value="{DynamicResource SurfaceEmphasisBrush}" />
+											<Setter Property="BorderBrush" Value="{DynamicResource AccentBorderBrush}" />
+											<Setter Property="BorderThickness" Value="1" />
+											<Setter Property="CornerRadius" Value="5" />
+											<Setter Property="Padding" Value="7,2" />
+											<Setter Property="Margin" Value="0,0,4,2" />
+											<Setter Property="MinHeight" Value="0" />
+										</Style>
+										<Style Selector="Button.token:pointerover /template/ ContentPresenter">
+											<Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
+											<Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+											<Setter Property="Foreground" Value="{DynamicResource TextStrongBrush}" />
+										</Style>
+										<Style Selector="TextBlock.token-group">
+											<Setter Property="FontSize" Value="10.5" />
+											<Setter Property="FontWeight" Value="Bold" />
+											<Setter Property="Foreground" Value="{DynamicResource TextSubtleBrush}" />
+											<Setter Property="Margin" Value="0,8,0,0" />
+										</Style>
+										<Style Selector="TextBlock.token-description">
+											<Setter Property="FontSize" Value="11.5" />
+											<Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+											<Setter Property="TextWrapping" Value="Wrap" />
+											<Setter Property="VerticalAlignment" Value="Center" />
+										</Style>
+									</StackPanel.Styles>
+								<TextBlock Classes="token-group" Text="{Binding Texts.OscTokensSongGroup}" />
+								<Grid>
+									<Grid.ColumnDefinitions>
+										<ColumnDefinition Width="Auto" SharedSizeGroup="OscToken" />
+										<ColumnDefinition Width="*" />
+									</Grid.ColumnDefinitions>
+									<WrapPanel Orientation="Horizontal" Margin="0,0,10,0">
+											<Button Classes="token" Content="{}{title}" Click="OnOscTokenClick"
+											        ToolTip.Tip="{Binding Texts.OscTokenInsertHint}" />
+									</WrapPanel>
+									<TextBlock Grid.Column="1" Classes="token-description" Text="{Binding Texts.OscTokenTitleDescription}" />
+								</Grid>
+								<Grid>
+									<Grid.ColumnDefinitions>
+										<ColumnDefinition Width="Auto" SharedSizeGroup="OscToken" />
+										<ColumnDefinition Width="*" />
+									</Grid.ColumnDefinitions>
+									<WrapPanel Orientation="Horizontal" Margin="0,0,10,0">
+											<Button Classes="token" Content="{}{song}" Click="OnOscTokenClick"
+											        ToolTip.Tip="{Binding Texts.OscTokenInsertHint}" />
+									</WrapPanel>
+									<TextBlock Grid.Column="1" Classes="token-description" Text="{Binding Texts.OscTokenSongDescription}" />
+								</Grid>
+								<Grid>
+									<Grid.ColumnDefinitions>
+										<ColumnDefinition Width="Auto" SharedSizeGroup="OscToken" />
+										<ColumnDefinition Width="*" />
+									</Grid.ColumnDefinitions>
+									<WrapPanel Orientation="Horizontal" Margin="0,0,10,0">
+											<Button Classes="token" Content="{}{artist}" Click="OnOscTokenClick"
+											        ToolTip.Tip="{Binding Texts.OscTokenInsertHint}" />
+									</WrapPanel>
+									<TextBlock Grid.Column="1" Classes="token-description" Text="{Binding Texts.OscTokenArtistDescription}" />
+								</Grid>
+								<Grid>
+									<Grid.ColumnDefinitions>
+										<ColumnDefinition Width="Auto" SharedSizeGroup="OscToken" />
+										<ColumnDefinition Width="*" />
+									</Grid.ColumnDefinitions>
+									<WrapPanel Orientation="Horizontal" Margin="0,0,10,0">
+											<Button Classes="token" Content="{}{album}" Click="OnOscTokenClick"
+											        ToolTip.Tip="{Binding Texts.OscTokenInsertHint}" />
+									</WrapPanel>
+									<TextBlock Grid.Column="1" Classes="token-description" Text="{Binding Texts.OscTokenAlbumDescription}" />
+								</Grid>
+								<Grid>
+									<Grid.ColumnDefinitions>
+										<ColumnDefinition Width="Auto" SharedSizeGroup="OscToken" />
+										<ColumnDefinition Width="*" />
+									</Grid.ColumnDefinitions>
+									<WrapPanel Orientation="Horizontal" Margin="0,0,10,0">
+											<Button Classes="token" Content="{}{app}" Click="OnOscTokenClick"
+											        ToolTip.Tip="{Binding Texts.OscTokenInsertHint}" />
+									</WrapPanel>
+									<TextBlock Grid.Column="1" Classes="token-description" Text="{Binding Texts.OscTokenAppDescription}" />
+								</Grid>
+								<TextBlock Classes="token-group" Text="{Binding Texts.OscTokensTimeGroup}" />
+								<Grid>
+									<Grid.ColumnDefinitions>
+										<ColumnDefinition Width="Auto" SharedSizeGroup="OscToken" />
+										<ColumnDefinition Width="*" />
+									</Grid.ColumnDefinitions>
+									<WrapPanel Orientation="Horizontal" Margin="0,0,10,0">
+											<Button Classes="token" Content="{}{time}" Click="OnOscTokenClick"
+											        ToolTip.Tip="{Binding Texts.OscTokenInsertHint}" />
+									</WrapPanel>
+									<TextBlock Grid.Column="1" Classes="token-description" Text="{Binding Texts.OscTokenTimeDescription}" />
+								</Grid>
+								<Grid>
+									<Grid.ColumnDefinitions>
+										<ColumnDefinition Width="Auto" SharedSizeGroup="OscToken" />
+										<ColumnDefinition Width="*" />
+									</Grid.ColumnDefinitions>
+									<WrapPanel Orientation="Horizontal" Margin="0,0,10,0">
+											<Button Classes="token" Content="{}{position}" Click="OnOscTokenClick"
+											        ToolTip.Tip="{Binding Texts.OscTokenInsertHint}" />
+									</WrapPanel>
+									<TextBlock Grid.Column="1" Classes="token-description" Text="{Binding Texts.OscTokenPositionDescription}" />
+								</Grid>
+								<Grid>
+									<Grid.ColumnDefinitions>
+										<ColumnDefinition Width="Auto" SharedSizeGroup="OscToken" />
+										<ColumnDefinition Width="*" />
+									</Grid.ColumnDefinitions>
+									<WrapPanel Orientation="Horizontal" Margin="0,0,10,0">
+											<Button Classes="token" Content="{}{duration}" Click="OnOscTokenClick"
+											        ToolTip.Tip="{Binding Texts.OscTokenInsertHint}" />
+									</WrapPanel>
+									<TextBlock Grid.Column="1" Classes="token-description" Text="{Binding Texts.OscTokenDurationDescription}" />
+								</Grid>
+								<Grid>
+									<Grid.ColumnDefinitions>
+										<ColumnDefinition Width="Auto" SharedSizeGroup="OscToken" />
+										<ColumnDefinition Width="*" />
+									</Grid.ColumnDefinitions>
+									<WrapPanel Orientation="Horizontal" Margin="0,0,10,0">
+											<Button Classes="token" Content="{}{remaining}" Click="OnOscTokenClick"
+											        ToolTip.Tip="{Binding Texts.OscTokenInsertHint}" />
+									</WrapPanel>
+									<TextBlock Grid.Column="1" Classes="token-description" Text="{Binding Texts.OscTokenRemainingDescription}" />
+								</Grid>
+								<Grid>
+									<Grid.ColumnDefinitions>
+										<ColumnDefinition Width="Auto" SharedSizeGroup="OscToken" />
+										<ColumnDefinition Width="*" />
+									</Grid.ColumnDefinitions>
+									<WrapPanel Orientation="Horizontal" Margin="0,0,10,0">
+											<Button Classes="token" Content="{}{progress}" Click="OnOscTokenClick"
+											        ToolTip.Tip="{Binding Texts.OscTokenInsertHint}" />
+									</WrapPanel>
+									<TextBlock Grid.Column="1" Classes="token-description" Text="{Binding Texts.OscTokenProgressDescription}" />
+								</Grid>
+								<TextBlock Classes="token-group" Text="{Binding Texts.OscTokensEffectsGroup}" />
+								<Grid>
+									<Grid.ColumnDefinitions>
+										<ColumnDefinition Width="Auto" SharedSizeGroup="OscToken" />
+										<ColumnDefinition Width="*" />
+									</Grid.ColumnDefinitions>
+									<WrapPanel Orientation="Horizontal" Margin="0,0,10,0">
+											<Button Classes="token" Content="{}{scroll}" Click="OnOscTokenClick"
+											        ToolTip.Tip="{Binding Texts.OscTokenInsertHint}" />
+									</WrapPanel>
+									<TextBlock Grid.Column="1" Classes="token-description" Text="{Binding Texts.OscTokenScrollDescription}" />
+								</Grid>
+								</StackPanel>
+							</Border>
 							<StackPanel Spacing="2" Margin="0,8,0,0" Opacity="0.7">
 								<TextBlock Text="{Binding Texts.OscLengthWarningTitle}"
 										   FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" FontSize="10" />
@@ -366,6 +712,69 @@
 										   Foreground="{DynamicResource TextSubtleBrush}" FontSize="9.5" />
 							</StackPanel>
 						</StackPanel>
+					</StackPanel>
+				</ScrollViewer>
+			</TabItem>
+
+			<!-- Optional SteamVR integration -->
+			<TabItem Header="{Binding Settings.SteamVr.Texts.TabTitle}" IsVisible="{Binding Settings.SteamVr.IsEnabled, FallbackValue=False}">
+				<ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+					<StackPanel Spacing="10" Margin="0,4,8,8">
+						<Border Background="{DynamicResource SurfaceRaisedBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="6" Padding="10,7">
+							<StackPanel Spacing="3">
+								<StackPanel Orientation="Horizontal" Spacing="8">
+									<Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{DynamicResource SuccessBrush}" IsVisible="{Binding Settings.SteamVr.IsConnected}" />
+									<Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{DynamicResource TextMutedBrush}" IsVisible="{Binding !Settings.SteamVr.IsConnected}" />
+									<TextBlock Text="{Binding Settings.SteamVr.StatusText}" FontSize="12" FontWeight="SemiBold" />
+								</StackPanel>
+								<TextBlock Text="{Binding Settings.SteamVr.LastAutomationMessage}" TextWrapping="Wrap" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}" IsVisible="{Binding Settings.SteamVr.LastAutomationMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+							</StackPanel>
+						</Border>
+
+						<StackPanel Spacing="10" IsEnabled="{Binding Settings.SteamVr.IsEnabled}">
+							<Separator Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,4" />
+							<TextBlock Text="{Binding Settings.SteamVr.Texts.SessionTitle}" FontWeight="Bold" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" />
+							<StackPanel Spacing="3">
+								<CheckBox Content="{Binding Settings.SteamVr.Texts.StartWithSteamVr}" IsChecked="{Binding Settings.SteamVr.StartWithSteamVr}" />
+								<TextBlock Text="{Binding Settings.SteamVr.Texts.StartWithSteamVrHelp}" TextWrapping="Wrap" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" Margin="28,0,0,0" />
+							</StackPanel>
+
+							<TextBlock Text="{Binding Settings.SteamVr.Texts.ProfileTitle}" FontWeight="Bold" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" Margin="0,6,0,0" />
+							<StackPanel Spacing="4">
+								<TextBlock Text="{Binding Settings.SteamVr.Texts.ProfileLabel}" Classes="label" />
+								<ComboBox ItemsSource="{Binding Settings.SteamVr.ProfileOptions}" SelectedItem="{Binding Settings.SteamVr.SelectedProfileOption}" MaxWidth="360" HorizontalAlignment="Left" />
+								<TextBlock Text="{Binding Settings.SteamVr.Texts.NoProfiles}" TextWrapping="Wrap" FontSize="10" Foreground="{DynamicResource WarningTextBrush}" IsVisible="{Binding !Settings.SteamVr.HasProfiles}" />
+								<TextBlock Text="{Binding Settings.SteamVr.Texts.ProfileHelp}" TextWrapping="Wrap" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" />
+							</StackPanel>
+							<StackPanel Spacing="3">
+								<CheckBox Content="{Binding Settings.SteamVr.Texts.Restore}" IsChecked="{Binding Settings.SteamVr.RestoreAfterSession}" />
+								<TextBlock Text="{Binding Settings.SteamVr.Texts.RestoreHelp}" TextWrapping="Wrap" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" Margin="28,0,0,0" />
+							</StackPanel>
+
+							<Separator Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,4" />
+							<TextBlock Text="{Binding Settings.SteamVr.Texts.PanelTitle}" FontWeight="Bold" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" />
+							<StackPanel Spacing="3">
+								<CheckBox Content="{Binding Settings.SteamVr.Texts.WristMenu}" IsChecked="{Binding Settings.SteamVr.WristMenuEnabled}" />
+								<TextBlock Text="{Binding Settings.SteamVr.Texts.WristMenuHelp}" TextWrapping="Wrap" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" Margin="28,0,0,0" />
+								<StackPanel Orientation="Horizontal" Spacing="16" Margin="28,2,0,0" IsEnabled="{Binding Settings.SteamVr.WristMenuEnabled}">
+									<RadioButton GroupName="SteamVrWristHand" Content="{Binding Settings.SteamVr.Texts.WristLeft}" IsChecked="{Binding Settings.SteamVr.IsWristMenuOnLeftHand}" VerticalAlignment="Center" />
+									<RadioButton GroupName="SteamVrWristHand" Content="{Binding Settings.SteamVr.Texts.WristRight}" IsChecked="{Binding Settings.SteamVr.IsWristMenuOnRightHand}" VerticalAlignment="Center" />
+									<Button Classes="secondary" Content="{Binding Settings.SteamVr.Texts.WristResetPosition}" Command="{Binding Settings.SteamVr.ResetWristMenuPlacementCommand}" VerticalAlignment="Center" />
+								</StackPanel>
+							</StackPanel>
+
+							<Separator Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,4" />
+							<TextBlock Text="{Binding Settings.SteamVr.Texts.ControllersTitle}" FontWeight="Bold" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" />
+							<StackPanel Spacing="3">
+								<CheckBox Content="{Binding Settings.SteamVr.Texts.ControllerActions}" IsChecked="{Binding Settings.SteamVr.ControllerActionsEnabled}" />
+								<TextBlock Text="{Binding Settings.SteamVr.Texts.ControllerActionsHelp}" TextWrapping="Wrap" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" Margin="28,0,0,0" />
+							</StackPanel>
+							<CheckBox Content="{Binding Settings.SteamVr.Texts.Haptics}" IsChecked="{Binding Settings.SteamVr.HapticsEnabled}" IsEnabled="{Binding Settings.SteamVr.ControllerActionsEnabled}" />
+						</StackPanel>
+
+						<Border Background="{DynamicResource WarningSurfaceBrush}" BorderBrush="{DynamicResource WarningBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="10,7" Margin="0,6,0,0">
+							<TextBlock Text="{Binding Settings.SteamVr.Texts.RuntimeNote}" TextWrapping="Wrap" FontSize="10" Foreground="{DynamicResource WarningTextBrush}" />
+						</Border>
 					</StackPanel>
 				</ScrollViewer>
 			</TabItem>
@@ -443,6 +852,12 @@
 							<TextBlock Text="{Binding Settings.Startup.Status}" TextWrapping="Wrap" FontSize="10" Foreground="{DynamicResource WarningTextBrush}" IsVisible="{Binding Settings.Startup.Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 						</StackPanel>
 						<Separator Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,4" />
+						<StackPanel Spacing="4" IsVisible="{Binding Settings.SteamVr, Converter={x:Static ObjectConverters.IsNotNull}}">
+							<TextBlock Text="STEAMVR" FontWeight="Bold" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" />
+							<CheckBox Content="{Binding Settings.SteamVr.Texts.Enable}" IsChecked="{Binding Settings.SteamVr.IsEnabled}" />
+							<TextBlock Text="{Binding Settings.SteamVr.Texts.EnableHelp}" TextWrapping="Wrap" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" Margin="28,0,0,0" />
+						</StackPanel>
+						<Separator Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,4" IsVisible="{Binding Settings.SteamVr, Converter={x:Static ObjectConverters.IsNotNull}}" />
 						<TextBlock Text="{Binding Texts.DiagnosticsTitle}" FontWeight="Bold" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" />
 						<Button Classes="secondary"
 								Content="{Binding Texts.DiagnosticsOpenLogs}"

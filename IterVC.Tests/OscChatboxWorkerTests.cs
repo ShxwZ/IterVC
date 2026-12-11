@@ -183,6 +183,131 @@ public sealed class OscChatboxWorkerTests
         finally { await worker.StopAsync(); }
     }
 
+    [TestMethod]
+    public async Task TransientSessionFailures_DoNotStopTheWorker()
+    {
+        var sessions = new FakeMediaSessionService(new MediaInfo
+        {
+            Title = "Artist - Track", TimeInfo = "01:02 / 03:04"
+        })
+        { FailuresBeforeSuccess = 3 };
+        var osc = new FakeOscMediaService();
+        var worker = CreateWorker(sessions, osc);
+        worker.Configure(true, "{title}", true);
+
+        await worker.StartAsync();
+        try
+        {
+            Assert.AreEqual("Artist - Track",
+                await osc.FirstMessage.WaitAsync(TimeSpan.FromSeconds(1)));
+            Assert.IsTrue(sessions.CallCount >= 4,
+                "The worker should have retried after each failed read.");
+        }
+        finally { await worker.StopAsync(); }
+    }
+
+    [TestMethod]
+    public async Task WaveToken_KeepsItsFifteenCharacterWidth()
+    {
+        var sessions = new FakeMediaSessionService(null);
+        var osc = new FakeOscMediaService();
+        var worker = CreateWorker(sessions, osc);
+        worker.Configure(true, "{wave}", true);
+
+        await worker.StartAsync();
+        try
+        {
+            Assert.AreEqual(15, (await osc.FirstMessage.WaitAsync(TimeSpan.FromSeconds(1))).Length);
+        }
+        finally { await worker.StopAsync(); }
+    }
+
+    [TestMethod]
+    public async Task FlakesToken_IsAFixedWidthBarMadeOnlyOfFlakes()
+    {
+        const string alphabet = "❄❅❆•·";
+        var sessions = new FakeMediaSessionService(null);
+        var osc = new FakeOscMediaService();
+        var worker = CreateWorker(sessions, osc);
+        worker.Configure(true, "{flakes}", true);
+
+        await worker.StartAsync();
+        try { await WaitUntilAsync(() => osc.Messages.Count >= 5); }
+        finally { await worker.StopAsync(); }
+
+        foreach (var message in osc.Messages)
+        {
+            Assert.AreEqual(30, message.Length, $"'{message}' should be twice as wide as the wave bar.");
+            Assert.IsTrue(message.All(alphabet.Contains), $"Unexpected character in '{message}'.");
+            Assert.IsFalse(message.Contains("{flakes}", StringComparison.Ordinal));
+        }
+    }
+
+    [TestMethod]
+    public async Task FlakesToken_ScrollsOneStepPerUpdate()
+    {
+        var sessions = new FakeMediaSessionService(null);
+        var osc = new FakeOscMediaService();
+        var worker = CreateWorker(sessions, osc);
+        worker.Configure(true, "{flakes}", true);
+
+        await worker.StartAsync();
+        try { await WaitUntilAsync(() => osc.Messages.Count >= 8); }
+        finally { await worker.StopAsync(); }
+
+        var frames = osc.Messages.ToArray();
+        Assert.IsTrue(frames.Distinct().Count() >= 3, "The bar should keep changing.");
+        for (var frame = 1; frame < frames.Length; frame++)
+        {
+            var previous = frames[frame - 1];
+            Assert.AreEqual(previous[1..] + previous[0], frames[frame],
+                $"Frame {frame} should be the previous one shifted by one character.");
+        }
+    }
+
+    [TestMethod]
+    public async Task FlakesAndWave_MixWithOtherTokensAndKeepTheirOwnAnimation()
+    {
+        var sessions = new FakeMediaSessionService(new MediaInfo
+        {
+            Title = "Song", TimeInfo = "00:01 / 00:02"
+        });
+        var osc = new FakeOscMediaService();
+        var worker = CreateWorker(sessions, osc);
+        worker.Configure(true, "{flakes}|{title}|{wave}", true);
+
+        await worker.StartAsync();
+        try
+        {
+            var parts = (await osc.FirstMessage.WaitAsync(TimeSpan.FromSeconds(1))).Split('|');
+
+            Assert.AreEqual(3, parts.Length);
+            Assert.AreEqual(30, parts[0].Length);
+            Assert.AreEqual("Song", parts[1]);
+            Assert.AreEqual(15, parts[2].Length);
+        }
+        finally { await worker.StopAsync(); }
+    }
+
+    [TestMethod]
+    public async Task AnimationToken_InsideASongTitle_IsNotTurnedIntoAnAnimation()
+    {
+        var sessions = new FakeMediaSessionService(new MediaInfo
+        {
+            Title = "Let it {flakes}", TimeInfo = "00:01 / 00:02"
+        });
+        var osc = new FakeOscMediaService();
+        var worker = CreateWorker(sessions, osc);
+        worker.Configure(true, "{title}", true);
+
+        await worker.StartAsync();
+        try
+        {
+            Assert.AreEqual("Let it {flakes}", await osc.FirstMessage.WaitAsync(TimeSpan.FromSeconds(1)));
+        }
+        finally { await worker.StopAsync(); }
+    }
+
     private static OscChatboxWorker CreateWorker(IMediaSessionService sessions, IOscMediaService osc) =>
         new(sessions, osc, NullLogger<OscChatboxWorker>.Instance, TimeSpan.FromMilliseconds(5));
 
@@ -198,6 +323,7 @@ public sealed class OscChatboxWorkerTests
     {
         private MediaInfo? _current;
         private int _callCount;
+        private int _failuresRemaining;
 
         public FakeMediaSessionService(MediaInfo? media) => _current = media;
         public MediaInfo? Current
@@ -206,11 +332,18 @@ public sealed class OscChatboxWorkerTests
             set => Volatile.Write(ref _current, value);
         }
         public int CallCount => Volatile.Read(ref _callCount);
+        public int FailuresBeforeSuccess
+        {
+            init => _failuresRemaining = value;
+        }
 
         public Task<MediaInfo?> GetActiveMediaInfoAsync(CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
             Interlocked.Increment(ref _callCount);
+            if (Volatile.Read(ref _failuresRemaining) > 0 &&
+                Interlocked.Decrement(ref _failuresRemaining) >= 0)
+                throw new InvalidOperationException("Simulated transient media session failure.");
             return Task.FromResult(Current);
         }
     }

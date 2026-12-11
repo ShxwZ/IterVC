@@ -68,6 +68,19 @@ public sealed class LocalizationService : ILocalizationService
         public const string OscTemplateTokens  = "osc.template_tokens";
         public const string OscTokenTitleDescription = "osc.token.title.description";
         public const string OscTokenTimeDescription = "osc.token.time.description";
+        public const string OscTokenScrollDescription = "osc.token.scroll.description";
+        public const string OscTokenSongDescription = "osc.token.song.description";
+        public const string OscTokenArtistDescription = "osc.token.artist.description";
+        public const string OscTokenAlbumDescription = "osc.token.album.description";
+        public const string OscTokenAppDescription = "osc.token.app.description";
+        public const string OscTokenPositionDescription = "osc.token.position.description";
+        public const string OscTokenDurationDescription = "osc.token.duration.description";
+        public const string OscTokenRemainingDescription = "osc.token.remaining.description";
+        public const string OscTokensSongGroup = "osc.tokens.song_group";
+        public const string OscTokensTimeGroup = "osc.tokens.time_group";
+        public const string OscTokensEffectsGroup = "osc.tokens.effects_group";
+        public const string OscTokenInsertHint = "osc.tokens.insert_hint";
+        public const string OscTokenProgressDescription = "osc.token.progress.description";
         public const string OscLengthWarningTitle = "osc.length_warning.title";
         public const string OscLengthWarning = "osc.length_warning";
         public const string CardLanguageTitle  = "card.language.title";
@@ -186,9 +199,9 @@ public sealed class LocalizationService : ILocalizationService
         [Keys.CardSpatialInfoHelp]  = "Para obtener señal estéreo limpia en VB-Cable: abre Configuración → Sistema → Sonido → tu dispositivo → Formato de audio espacial → Off.",
         [Keys.CardMixTitle]         = "MEZCLA",
         [Keys.MixAppsGain]          = "Ganancia de apps",
-        [Keys.MixAppsGainHelp]      = "Valores sobre 100% amplifican la señal.",
+        [Keys.MixAppsGainHelp]      = "Escala en dB: cada paso suena igual de fuerte. Al tope izquierdo se silencian; sobre 100% se amplifican y un limitador evita que la mezcla sature.",
         [Keys.MixAppsBoost]         = "Ganancia del micrófono",
-        [Keys.MixAppsBoostHelp]     = "Multiplicador extra aplicado al volumen del micro (1× = sin ganancia).",
+        [Keys.MixAppsBoostHelp]     = "Multiplicador extra aplicado al micro (1× = sin ganancia). Si la mezcla ya está al máximo, el limitador la comprime: sube la densidad, no los picos.",
         [Keys.MixMonitorMic]        = "Monitorizar micrófono",
         [Keys.NoiseSuppressionEnable] = "Supresión de ruido (RNNoise · experimental)",
         [Keys.NoiseGateEnable]      = "Activar puerta de ruido",
@@ -212,8 +225,21 @@ public sealed class LocalizationService : ILocalizationService
         [Keys.OscTemplateLabel]     = "Plantilla",
         [Keys.OscTemplateWatermark] = "{title}",
         [Keys.OscTemplateTokens]    = "TOKENS DISPONIBLES",
-        [Keys.OscTokenTitleDescription] = "Título de la canción o contenido actual.",
-        [Keys.OscTokenTimeDescription] = "Posición y duración de la reproducción.",
+        [Keys.OscTokenTitleDescription] = "Artista y título juntos (Artista - Título).",
+        [Keys.OscTokenTimeDescription] = "Posición y duración juntas (03:07 / 04:15).",
+        [Keys.OscTokenScrollDescription] = "En una línea, la desplaza si no cabe en el chatbox (unos 28 caracteres). {scroll:20} cambia el ancho.",
+        [Keys.OscTokenSongDescription] = "Solo el título de la canción.",
+        [Keys.OscTokenArtistDescription] = "Solo el artista (vacío si el reproductor no lo indica).",
+        [Keys.OscTokenAlbumDescription] = "Álbum (vacío si el reproductor no lo indica).",
+        [Keys.OscTokenAppDescription] = "App que suena: Spotify, Chrome, AIMP…",
+        [Keys.OscTokenPositionDescription] = "Posición actual (03:07).",
+        [Keys.OscTokenDurationDescription] = "Duración de la canción (04:15).",
+        [Keys.OscTokenRemainingDescription] = "Tiempo restante (-01:08).",
+        [Keys.OscTokensSongGroup] = "CANCIÓN",
+        [Keys.OscTokensTimeGroup] = "TIEMPO",
+        [Keys.OscTokensEffectsGroup] = "EFECTOS",
+        [Keys.OscTokenInsertHint] = "Pulse un token para añadirlo a la plantilla donde está el cursor.",
+        [Keys.OscTokenProgressDescription] = "Barra de progreso de 10 caracteres.",
         [Keys.OscLengthWarningTitle] = "LÍMITE DE VRCHAT",
         [Keys.OscLengthWarning] = "Si una línea supera el ancho disponible, VRChat puede insertar un salto de línea. IterVC no controla este ajuste. El Chatbox admite un máximo de 144 caracteres.",
         [Keys.CardLanguageTitle]    = "IDIOMA",
@@ -312,9 +338,9 @@ public sealed class LocalizationService : ILocalizationService
         [Keys.CardSpatialInfoHelp]  = "To get clean stereo signal in VB-Cable: open Settings → System → Sound → your device → 'Spatial audio format' → 'Off'.",
         [Keys.CardMixTitle]         = "MIX",
         [Keys.MixAppsGain]          = "Apps gain",
-        [Keys.MixAppsGainHelp]      = "Values above 100% amplify the signal.",
+        [Keys.MixAppsGainHelp]      = "dB scale: every step sounds equally loud. The far left mutes; above 100% amplifies, and a limiter keeps the mix from clipping.",
         [Keys.MixAppsBoost]         = "Microphone gain",
-        [Keys.MixAppsBoostHelp]     = "Extra multiplier applied on top of the mic volume (1× = no gain).",
+        [Keys.MixAppsBoostHelp]     = "Extra multiplier applied to the mic (1× = no gain). When the mix is already at full level, the limiter compresses it: it gets denser, not peakier.",
         [Keys.MixMonitorMic]        = "Monitor microphone",
         [Keys.NoiseSuppressionEnable] = "Noise suppression (RNNoise · experimental)",
         [Keys.NoiseGateEnable]      = "Enable noise gate",
@@ -338,8 +364,21 @@ public sealed class LocalizationService : ILocalizationService
         [Keys.OscTemplateLabel]     = "Template",
         [Keys.OscTemplateWatermark] = "{title}",
         [Keys.OscTemplateTokens]    = "AVAILABLE TOKENS",
-        [Keys.OscTokenTitleDescription] = "Title of the current song or content.",
-        [Keys.OscTokenTimeDescription] = "Current playback position and duration.",
+        [Keys.OscTokenTitleDescription] = "Artist and title together (Artist - Title).",
+        [Keys.OscTokenTimeDescription] = "Position and length together (03:07 / 04:15).",
+        [Keys.OscTokenScrollDescription] = "On a line, scrolls it when it does not fit the chatbox (about 28 characters). {scroll:20} changes the width.",
+        [Keys.OscTokenSongDescription] = "Song title only.",
+        [Keys.OscTokenArtistDescription] = "Artist only (empty when the player does not report one).",
+        [Keys.OscTokenAlbumDescription] = "Album (empty when the player does not report one).",
+        [Keys.OscTokenAppDescription] = "Playing app: Spotify, Chrome, AIMP…",
+        [Keys.OscTokenPositionDescription] = "Current position (03:07).",
+        [Keys.OscTokenDurationDescription] = "Song length (04:15).",
+        [Keys.OscTokenRemainingDescription] = "Time left (-01:08).",
+        [Keys.OscTokensSongGroup] = "SONG",
+        [Keys.OscTokensTimeGroup] = "TIME",
+        [Keys.OscTokensEffectsGroup] = "EFFECTS",
+        [Keys.OscTokenInsertHint] = "Click a token to add it to the template at the cursor.",
+        [Keys.OscTokenProgressDescription] = "10-character progress bar.",
         [Keys.OscLengthWarningTitle] = "VRCHAT LIMIT",
         [Keys.OscLengthWarning] = "If a line exceeds the available width, VRChat may insert a line break. IterVC does not control this behavior. The Chatbox supports up to 144 characters.",
         [Keys.CardLanguageTitle]    = "LANGUAGE",

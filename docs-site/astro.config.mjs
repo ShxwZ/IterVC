@@ -82,6 +82,7 @@ export default defineConfig({
             { ...navLabel('Noise gate', 'Puerta de ruido'), slug: 'guides/noise-gate' },
             { ...navLabel('OSC Chatbox', 'Chatbox OSC'), slug: 'guides/osc-chatbox' },
             { ...navLabel('Global hotkeys', 'Atajos globales'), slug: 'guides/global-hotkeys' },
+            { ...navLabel('SteamVR', 'SteamVR'), slug: 'guides/steamvr' },
             { ...navLabel('System tray', 'Bandeja del sistema'), slug: 'guides/system-tray' },
             { ...navLabel('Windows startup', 'Inicio con Windows'), slug: 'guides/windows-startup' },
             { ...navLabel('Update checks', 'Comprobación de actualizaciones'), slug: 'guides/update-checks' },

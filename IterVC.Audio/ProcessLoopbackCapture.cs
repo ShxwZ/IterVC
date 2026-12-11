@@ -36,6 +36,11 @@ public sealed class ProcessLoopbackCapture : IDisposable
     /// </summary>
     public bool IsUsingRawAudio => false;
 
+    /// <summary>
+    /// Raised on the capture thread for every packet. The array is reused between packets
+    /// (its length is always the packet size), so handlers must consume or copy it before
+    /// returning and must not keep a reference to it.
+    /// </summary>
     public event EventHandler<byte[]>? DataAvailable;
 
     public ProcessLoopbackCapture() : this(DefaultStrategy) { }
@@ -377,6 +382,7 @@ public sealed class ProcessLoopbackCapture : IDisposable
 
     private void CaptureLoop(ILogger? logger)
     {
+        var packetBuffer = Array.Empty<byte>();
         try
         {
             while (!_stopRequested)
@@ -399,9 +405,16 @@ public sealed class ProcessLoopbackCapture : IDisposable
                             var byteCount = (int)numFrames * WaveFormat.BlockAlign;
                             if (byteCount > 0)
                             {
-                                var buffer = new byte[byteCount];
+                                // Packet sizes are normally constant (one engine period), so the
+                                // array is reused instead of allocating one every ~10 ms on this
+                                // real-time thread.
+                                if (packetBuffer.Length != byteCount)
+                                    packetBuffer = new byte[byteCount];
+                                var buffer = packetBuffer;
                                 if ((flags & ProcessLoopbackNativeMethods.AUDCLNT_BUFFERFLAGS_SILENT) == 0)
                                     Marshal.Copy(dataPointer, buffer, 0, byteCount);
+                                else
+                                    Array.Clear(buffer);
 
                                 AccumulateChannelLevels(buffer, logger);
                                 DataAvailable?.Invoke(this, buffer);

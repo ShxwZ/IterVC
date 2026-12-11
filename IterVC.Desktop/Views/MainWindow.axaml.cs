@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using IterVC.Desktop.Services;
+using IterVC.Desktop.ViewModels;
 
 namespace IterVC.Desktop.Views;
 
@@ -25,8 +26,18 @@ public sealed partial class MainWindow : Window
                 if (WindowState == WindowState.Minimized)
                     _ = _lifecycle?.RequestMinimizeAsync();
             }
+
+            if (args.Property == WindowStateProperty || args.Property == IsVisibleProperty
+                || args.Property == DataContextProperty)
+                UpdateMeterVisibility();
         };
     }
+
+    // The level meters poll the router 20 times per second; nobody sees them while the
+    // window is hidden in the tray or minimized.
+    private void UpdateMeterVisibility() =>
+        (DataContext as MainViewModel)?.Audio.Meters.SetViewVisible(
+            IsVisible && WindowState != WindowState.Minimized);
 
     internal void AttachLifecycle(DesktopLifecycleCoordinator lifecycle) => _lifecycle = lifecycle;
     internal void AllowTerminalExit() => _terminalExit = true;
