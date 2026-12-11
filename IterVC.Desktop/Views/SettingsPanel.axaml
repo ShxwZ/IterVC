@@ -550,6 +550,22 @@
 											   TextWrapping="Wrap" VerticalAlignment="Center" />
 								</Grid>
 								<Grid ColumnDefinitions="52,*">
+									<TextBlock Text="{}{song}" FontSize="10"
+											   FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"
+											   VerticalAlignment="Center" />
+									<TextBlock Grid.Column="1" Text="{Binding Texts.OscTokenSongDescription}"
+											   FontSize="10" Foreground="{DynamicResource TextMutedBrush}"
+											   TextWrapping="Wrap" VerticalAlignment="Center" />
+								</Grid>
+								<Grid ColumnDefinitions="52,*">
+									<TextBlock Text="{}{artist}" FontSize="10"
+											   FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"
+											   VerticalAlignment="Center" />
+									<TextBlock Grid.Column="1" Text="{Binding Texts.OscTokenArtistDescription}"
+											   FontSize="10" Foreground="{DynamicResource TextMutedBrush}"
+											   TextWrapping="Wrap" VerticalAlignment="Center" />
+								</Grid>
+								<Grid ColumnDefinitions="52,*">
 									<TextBlock Text="{}{time}" FontSize="10"
 											   FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"
 											   VerticalAlignment="Center" />

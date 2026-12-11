@@ -1,19 +1,23 @@
+using System.Text.RegularExpressions;
 using IterVC.Core.Interfaces;
 using IterVC.Core.Models;
 using Microsoft.Extensions.Logging;
 
 namespace IterVC.Desktop.Services;
 
-internal sealed class OscChatboxWorker : IOscChatboxWorker
+internal sealed partial class OscChatboxWorker : IOscChatboxWorker
 {
+    [GeneratedRegex(@"\{(title|song|artist|time|status)\}", RegexOptions.CultureInvariant)]
+    private static partial Regex MediaTokenPattern();
+
     private const string WavePattern = "▁▂▄▆█▆▄▂▁▂▄▆█▆▄";
     private const string StoppedTitle = "⏹️";
     private const string StoppedTime = "00:00 / 00:00";
 
-    // Seasonal easter egg: {flakes} is a bar like {wave} (same 15-character width, one line, no
-    // spaces) made of snowflakes that scroll one step per update. Every character is a single
-    // UTF-16 unit, so it counts as one of the Chatbox's 144 characters.
-    private const string FlakesPattern = "❄·•·❅·•·❆·•·❄·•";
+    // Seasonal easter egg: {flakes} is a bar of snowflakes that scrolls one step per update, twice as
+    // wide as {wave} (30 characters, one line, no spaces) because a full-width bar is how it is used.
+    // Every character is a single UTF-16 unit, so it counts as one of the Chatbox's 144 characters.
+    private const string FlakesPattern = "❄·•·❅·•·❆·•·❄·•❄·•·❅·•·❆·•·❄·•";
 
     private sealed record ChatboxOptions(bool Enabled, string Template, bool KeepVisibleWhenPaused);
 
@@ -140,6 +144,13 @@ internal sealed class OscChatboxWorker : IOscChatboxWorker
         var title = !hasMedia ? StoppedTitle :
             media!.IsPaused ? media.Title + " ⏸️" : media.Title;
 
+        // {song} and {artist} split {title}. The pause mark goes on {song} only when {title} is not
+        // used, so it never shows twice.
+        var songText = !hasMedia ? StoppedTitle : string.IsNullOrWhiteSpace(media!.Song) ? media.Title : media.Song;
+        if (hasMedia && media!.IsPaused && !template.Contains("{title}", StringComparison.Ordinal))
+            songText += " ⏸️";
+        var artistText = hasMedia ? media!.Artist ?? string.Empty : string.Empty;
+
         // The animated bars are rendered before {title} so a song title that contains one of the
         // tokens is never turned into an animation.
         var message = template;
@@ -148,10 +159,17 @@ internal sealed class OscChatboxWorker : IOscChatboxWorker
         if (message.Contains("{flakes}", StringComparison.Ordinal))
             message = message.Replace("{flakes}", NextFlakesFrame());
 
-        string Fill(string text) => text
-            .Replace("{title}", title)
-            .Replace("{time}", hasMedia ? media!.TimeInfo : StoppedTime)
-            .Replace("{status}", string.Empty); // Backwards compatibility for imported templates.
+        // One pass over the template text, so a song or artist name that contains a token is never
+        // expanded again.
+        var timeText = hasMedia ? media!.TimeInfo : StoppedTime;
+        string Fill(string text) => MediaTokenPattern().Replace(text, match => match.Groups[1].Value switch
+        {
+            "title" => title,
+            "song" => songText,
+            "artist" => artistText,
+            "time" => timeText,
+            _ => string.Empty // {status}: backwards compatibility for imported templates.
+        });
 
         // {scroll} lines are found in the template, before {title} is filled in, for the same reason.
         return ChatboxMarquee.HasToken(message) ? FormatScrollingLines(message, Fill) : Fill(message);

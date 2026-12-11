@@ -45,8 +45,9 @@ internal sealed class AimpMediaSessionService(ILogger<AimpMediaSessionService> l
             var buffer = new byte[MapSize];
             if (view.ReadArray(0, buffer, 0, buffer.Length) != buffer.Length) return null;
 
-            var title = ReadTrackTitle(buffer);
-            if (title is null) return null;
+            var track = ReadTrack(buffer);
+            if (track is null) return null;
+            var title = WindowsMediaSessionService.FormatTitle(track.Value.Artist, track.Value.Song);
 
             cancellationToken.ThrowIfCancellationRequested();
             TryGetProperty(window, PositionProperty, out var position);
@@ -61,6 +62,8 @@ internal sealed class AimpMediaSessionService(ILogger<AimpMediaSessionService> l
             return new MediaInfo
             {
                 Title = title,
+                Artist = string.IsNullOrWhiteSpace(track.Value.Artist) ? null : track.Value.Artist,
+                Song = track.Value.Song,
                 TimeInfo = FormatPlaybackTime(position, duration),
                 IsPaused = state == 1
             };
@@ -81,7 +84,11 @@ internal sealed class AimpMediaSessionService(ILogger<AimpMediaSessionService> l
         }
     }
 
-    internal static string? ReadTrackTitle(ReadOnlySpan<byte> buffer)
+    internal static string? ReadTrackTitle(ReadOnlySpan<byte> buffer) =>
+        ReadTrack(buffer) is { } track ? WindowsMediaSessionService.FormatTitle(track.Artist, track.Song) : null;
+
+    /// <summary>Reads the artist and the song title (or the local file name) from the AIMP remote buffer.</summary>
+    internal static (string Artist, string Song)? ReadTrack(ReadOnlySpan<byte> buffer)
     {
         if (buffer.Length < HeaderSize || buffer.Length > MapSize) return null;
 
@@ -111,7 +118,7 @@ internal sealed class AimpMediaSessionService(ILogger<AimpMediaSessionService> l
             title = Path.GetFileNameWithoutExtension(fileName);
 
         if (string.IsNullOrWhiteSpace(title)) return null;
-        return WindowsMediaSessionService.FormatTitle(artist, title);
+        return (artist, title);
     }
 
     internal static string FormatPlaybackTime(long positionMs, long durationMs)

@@ -47,6 +47,8 @@ internal sealed class WindowsMediaSessionService(ILogger<WindowsMediaSessionServ
                         return new MediaInfo
                         {
                             Title = FormatTitle(properties.Artist, properties.Title),
+                            Artist = string.IsNullOrWhiteSpace(properties.Artist) ? null : properties.Artist.Trim(),
+                            Song = properties.Title.Trim(),
                             TimeInfo = timeline is null ? "00:00 / 00:00" : FormatTime(position, timeline.EndTime),
                             IsPaused = isPaused
                         };

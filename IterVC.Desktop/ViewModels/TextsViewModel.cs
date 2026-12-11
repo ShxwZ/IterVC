@@ -63,6 +63,8 @@ public sealed class TextsViewModel : ObservableObject
     private string _oscTokenTitleDescription = G(LK.OscTokenTitleDescription);
     private string _oscTokenTimeDescription = G(LK.OscTokenTimeDescription);
     private string _oscTokenScrollDescription = G(LK.OscTokenScrollDescription);
+    private string _oscTokenSongDescription = G(LK.OscTokenSongDescription);
+    private string _oscTokenArtistDescription = G(LK.OscTokenArtistDescription);
     private string _oscLengthWarningTitle = G(LK.OscLengthWarningTitle);
     private string _oscLengthWarning = G(LK.OscLengthWarning);
     private string _cardLanguageTitle = G(LK.CardLanguageTitle);
@@ -151,6 +153,8 @@ public sealed class TextsViewModel : ObservableObject
     public string OscTokenTitleDescription { get => _oscTokenTitleDescription; set => SetProperty(ref _oscTokenTitleDescription, value); }
     public string OscTokenTimeDescription { get => _oscTokenTimeDescription; set => SetProperty(ref _oscTokenTimeDescription, value); }
     public string OscTokenScrollDescription { get => _oscTokenScrollDescription; set => SetProperty(ref _oscTokenScrollDescription, value); }
+    public string OscTokenSongDescription { get => _oscTokenSongDescription; set => SetProperty(ref _oscTokenSongDescription, value); }
+    public string OscTokenArtistDescription { get => _oscTokenArtistDescription; set => SetProperty(ref _oscTokenArtistDescription, value); }
     public string OscLengthWarningTitle { get => _oscLengthWarningTitle; set => SetProperty(ref _oscLengthWarningTitle, value); }
     public string OscLengthWarning { get => _oscLengthWarning; set => SetProperty(ref _oscLengthWarning, value); }
     public string CardLanguageTitle { get => _cardLanguageTitle; set => SetProperty(ref _cardLanguageTitle, value); }
@@ -267,6 +271,8 @@ public sealed class TextsViewModel : ObservableObject
         OscTokenTitleDescription = G(LK.OscTokenTitleDescription);
         OscTokenTimeDescription = G(LK.OscTokenTimeDescription);
         OscTokenScrollDescription = G(LK.OscTokenScrollDescription);
+        OscTokenSongDescription = G(LK.OscTokenSongDescription);
+        OscTokenArtistDescription = G(LK.OscTokenArtistDescription);
         OscLengthWarningTitle = G(LK.OscLengthWarningTitle);
         OscLengthWarning = G(LK.OscLengthWarning);
         CardLanguageTitle = G(LK.CardLanguageTitle);
@@ -382,6 +388,8 @@ public sealed class TextsViewModel : ObservableObject
         internal const string OscTokenTitleDescription = LocalizationService.Keys.OscTokenTitleDescription;
         internal const string OscTokenTimeDescription = LocalizationService.Keys.OscTokenTimeDescription;
         internal const string OscTokenScrollDescription = LocalizationService.Keys.OscTokenScrollDescription;
+        internal const string OscTokenSongDescription = LocalizationService.Keys.OscTokenSongDescription;
+        internal const string OscTokenArtistDescription = LocalizationService.Keys.OscTokenArtistDescription;
         internal const string OscLengthWarningTitle = LocalizationService.Keys.OscLengthWarningTitle;
         internal const string OscLengthWarning = LocalizationService.Keys.OscLengthWarning;
         internal const string CardLanguageTitle = LocalizationService.Keys.CardLanguageTitle; 

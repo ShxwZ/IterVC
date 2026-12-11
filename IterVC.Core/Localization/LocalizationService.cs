@@ -69,6 +69,8 @@ public sealed class LocalizationService : ILocalizationService
         public const string OscTokenTitleDescription = "osc.token.title.description";
         public const string OscTokenTimeDescription = "osc.token.time.description";
         public const string OscTokenScrollDescription = "osc.token.scroll.description";
+        public const string OscTokenSongDescription = "osc.token.song.description";
+        public const string OscTokenArtistDescription = "osc.token.artist.description";
         public const string OscLengthWarningTitle = "osc.length_warning.title";
         public const string OscLengthWarning = "osc.length_warning";
         public const string CardLanguageTitle  = "card.language.title";
@@ -215,7 +217,9 @@ public sealed class LocalizationService : ILocalizationService
         [Keys.OscTemplateTokens]    = "TOKENS DISPONIBLES",
         [Keys.OscTokenTitleDescription] = "Título de la canción o contenido actual.",
         [Keys.OscTokenTimeDescription] = "Posición y duración de la reproducción.",
-        [Keys.OscTokenScrollDescription] = "Póngalo en una línea: si pasa de 15 caracteres, se desplaza sola. Opcional: {scroll:20} para otro ancho.",
+        [Keys.OscTokenScrollDescription] = "Póngalo en una línea: si no cabe en el chatbox (unos 28 caracteres), se desplaza sola. Opcional: {scroll:20} para otro ancho.",
+        [Keys.OscTokenSongDescription] = "Solo el título de la canción.",
+        [Keys.OscTokenArtistDescription] = "Solo el artista (vacío si el reproductor no lo indica).",
         [Keys.OscLengthWarningTitle] = "LÍMITE DE VRCHAT",
         [Keys.OscLengthWarning] = "Si una línea supera el ancho disponible, VRChat puede insertar un salto de línea. IterVC no controla este ajuste. El Chatbox admite un máximo de 144 caracteres.",
         [Keys.CardLanguageTitle]    = "IDIOMA",
@@ -342,7 +346,9 @@ public sealed class LocalizationService : ILocalizationService
         [Keys.OscTemplateTokens]    = "AVAILABLE TOKENS",
         [Keys.OscTokenTitleDescription] = "Title of the current song or content.",
         [Keys.OscTokenTimeDescription] = "Current playback position and duration.",
-        [Keys.OscTokenScrollDescription] = "Put it on a line: past 15 characters, the line scrolls by itself. Optional: {scroll:20} for another width.",
+        [Keys.OscTokenScrollDescription] = "Put it on a line: when it does not fit the chatbox (about 28 characters), it scrolls by itself. Optional: {scroll:20} for another width.",
+        [Keys.OscTokenSongDescription] = "Song title only.",
+        [Keys.OscTokenArtistDescription] = "Artist only (empty when the player does not report one).",
         [Keys.OscLengthWarningTitle] = "VRCHAT LIMIT",
         [Keys.OscLengthWarning] = "If a line exceeds the available width, VRChat may insert a line break. IterVC does not control this behavior. The Chatbox supports up to 144 characters.",
         [Keys.CardLanguageTitle]    = "LANGUAGE",

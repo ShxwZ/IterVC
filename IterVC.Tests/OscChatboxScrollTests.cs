@@ -56,9 +56,9 @@ public sealed class OscChatboxScrollTests
     }
 
     [TestMethod]
-    public async Task PlainScrollToken_StartsScrollingPastFifteenCharacters()
+    public async Task PlainScrollToken_ScrollsOnlyPastTheDefaultWidth()
     {
-        var sessions = new MediaSessions { Current = new MediaInfo { Title = "1234567890ABCDEF", TimeInfo = "01:00 / 03:00" } };
+        var sessions = new MediaSessions { Current = new MediaInfo { Title = "1234567890ABCDEFGHIJKLMNOPQRS", TimeInfo = "01:00 / 03:00" } };
         var osc = new Osc();
         var worker = new OscChatboxWorker(sessions, osc, NullLogger<OscChatboxWorker>.Instance,
             TimeSpan.FromMilliseconds(15));
@@ -68,8 +68,72 @@ public sealed class OscChatboxScrollTests
         try
         {
             await WaitUntilAsync(() => osc.Messages.Count >= 2);
-            Assert.AreEqual("1234567890ABCDE", osc.Messages.ElementAt(0), "16 characters do not fit in 15.");
-            Assert.AreEqual("4567890ABCDEF  ", osc.Messages.ElementAt(1));
+            Assert.AreEqual(ChatboxMarquee.DefaultWidth, 28);
+            Assert.AreEqual("1234567890ABCDEFGHIJKLMNOPQR", osc.Messages.ElementAt(0), "29 characters do not fit in 28.");
+            Assert.AreEqual("4567890ABCDEFGHIJKLMNOPQRS  ", osc.Messages.ElementAt(1));
+        }
+        finally { await worker.StopAsync(); }
+    }
+
+    [TestMethod]
+    public async Task ArtistAndSongTokens_SplitTheTitle()
+    {
+        var sessions = new MediaSessions
+        {
+            Current = new MediaInfo { Title = "Artist - Track", Artist = "Artist", Song = "Track", TimeInfo = "01:00 / 03:00" }
+        };
+        var osc = new Osc();
+        var worker = new OscChatboxWorker(sessions, osc, NullLogger<OscChatboxWorker>.Instance,
+            TimeSpan.FromMilliseconds(15));
+        worker.Configure(true, "{song}\n{artist}|{title}", true);
+
+        await worker.StartAsync();
+        try
+        {
+            await WaitUntilAsync(() => !osc.Messages.IsEmpty);
+            Assert.AreEqual("Track\nArtist|Artist - Track", osc.Messages.First());
+        }
+        finally { await worker.StopAsync(); }
+    }
+
+    [TestMethod]
+    public async Task SongToken_CarriesThePauseMarkWhenTitleIsNotUsedAndNamesAreNotExpandedAgain()
+    {
+        var sessions = new MediaSessions
+        {
+            Current = new MediaInfo
+            {
+                Title = "{time} - {artist}", Artist = "{time}", Song = "{artist}", TimeInfo = "01:00 / 03:00", IsPaused = true
+            }
+        };
+        var osc = new Osc();
+        var worker = new OscChatboxWorker(sessions, osc, NullLogger<OscChatboxWorker>.Instance,
+            TimeSpan.FromMilliseconds(15));
+        worker.Configure(true, "{artist}|{song}", true);
+
+        await worker.StartAsync();
+        try
+        {
+            await WaitUntilAsync(() => !osc.Messages.IsEmpty);
+            Assert.AreEqual("{time}|{artist} ⏸️", osc.Messages.First());
+        }
+        finally { await worker.StopAsync(); }
+    }
+
+    [TestMethod]
+    public async Task SongToken_FallsBackToTheTitleAndArtistIsEmptyWithoutOne()
+    {
+        var sessions = new MediaSessions { Current = new MediaInfo { Title = "Podcast", TimeInfo = "01:00 / 03:00" } };
+        var osc = new Osc();
+        var worker = new OscChatboxWorker(sessions, osc, NullLogger<OscChatboxWorker>.Instance,
+            TimeSpan.FromMilliseconds(15));
+        worker.Configure(true, "[{artist}]{song}", true);
+
+        await worker.StartAsync();
+        try
+        {
+            await WaitUntilAsync(() => !osc.Messages.IsEmpty);
+            Assert.AreEqual("[]Podcast", osc.Messages.First());
         }
         finally { await worker.StopAsync(); }
     }

@@ -237,7 +237,7 @@ public sealed class OscChatboxWorkerTests
 
         foreach (var message in osc.Messages)
         {
-            Assert.AreEqual(15, message.Length, $"'{message}' should be as wide as the wave bar.");
+            Assert.AreEqual(30, message.Length, $"'{message}' should be twice as wide as the wave bar.");
             Assert.IsTrue(message.All(alphabet.Contains), $"Unexpected character in '{message}'.");
             Assert.IsFalse(message.Contains("{flakes}", StringComparison.Ordinal));
         }
@@ -282,7 +282,7 @@ public sealed class OscChatboxWorkerTests
             var parts = (await osc.FirstMessage.WaitAsync(TimeSpan.FromSeconds(1))).Split('|');
 
             Assert.AreEqual(3, parts.Length);
-            Assert.AreEqual(15, parts[0].Length);
+            Assert.AreEqual(30, parts[0].Length);
             Assert.AreEqual("Song", parts[1]);
             Assert.AreEqual(15, parts[2].Length);
         }
