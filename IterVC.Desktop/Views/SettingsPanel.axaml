@@ -566,10 +566,42 @@
 											   TextWrapping="Wrap" VerticalAlignment="Center" />
 								</Grid>
 								<Grid ColumnDefinitions="52,*">
+									<TextBlock Text="{}{album}" FontSize="10"
+											   FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"
+											   VerticalAlignment="Center" />
+									<TextBlock Grid.Column="1" Text="{Binding Texts.OscTokenAlbumDescription}"
+											   FontSize="10" Foreground="{DynamicResource TextMutedBrush}"
+											   TextWrapping="Wrap" VerticalAlignment="Center" />
+								</Grid>
+								<Grid ColumnDefinitions="52,*">
+									<TextBlock Text="{}{app}" FontSize="10"
+											   FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"
+											   VerticalAlignment="Center" />
+									<TextBlock Grid.Column="1" Text="{Binding Texts.OscTokenAppDescription}"
+											   FontSize="10" Foreground="{DynamicResource TextMutedBrush}"
+											   TextWrapping="Wrap" VerticalAlignment="Center" />
+								</Grid>
+								<Grid ColumnDefinitions="52,*">
 									<TextBlock Text="{}{time}" FontSize="10"
 											   FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"
 											   VerticalAlignment="Center" />
 									<TextBlock Grid.Column="1" Text="{Binding Texts.OscTokenTimeDescription}"
+											   FontSize="10" Foreground="{DynamicResource TextMutedBrush}"
+											   TextWrapping="Wrap" VerticalAlignment="Center" />
+								</Grid>
+								<Grid ColumnDefinitions="52,*">
+									<TextBlock Text="{}{position}…" FontSize="10"
+											   FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"
+											   VerticalAlignment="Center" />
+									<TextBlock Grid.Column="1" Text="{Binding Texts.OscTokenClockDescription}"
+											   FontSize="10" Foreground="{DynamicResource TextMutedBrush}"
+											   TextWrapping="Wrap" VerticalAlignment="Center" />
+								</Grid>
+								<Grid ColumnDefinitions="52,*">
+									<TextBlock Text="{}{progress}" FontSize="10"
+											   FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"
+											   VerticalAlignment="Center" />
+									<TextBlock Grid.Column="1" Text="{Binding Texts.OscTokenProgressDescription}"
 											   FontSize="10" Foreground="{DynamicResource TextMutedBrush}"
 											   TextWrapping="Wrap" VerticalAlignment="Center" />
 								</Grid>

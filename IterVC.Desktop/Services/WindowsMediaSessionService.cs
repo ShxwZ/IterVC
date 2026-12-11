@@ -49,6 +49,10 @@ internal sealed class WindowsMediaSessionService(ILogger<WindowsMediaSessionServ
                             Title = FormatTitle(properties.Artist, properties.Title),
                             Artist = string.IsNullOrWhiteSpace(properties.Artist) ? null : properties.Artist.Trim(),
                             Song = properties.Title.Trim(),
+                            Album = string.IsNullOrWhiteSpace(properties.AlbumTitle) ? null : properties.AlbumTitle.Trim(),
+                            Position = timeline is null ? null : position,
+                            Duration = timeline is null || timeline.EndTime <= TimeSpan.Zero ? null : timeline.EndTime,
+                            Application = FriendlyApplicationName(session.SourceAppUserModelId),
                             TimeInfo = timeline is null ? "00:00 / 00:00" : FormatTime(position, timeline.EndTime),
                             IsPaused = isPaused
                         };
@@ -91,6 +95,31 @@ internal sealed class WindowsMediaSessionService(ILogger<WindowsMediaSessionServ
         if (elapsed > TimeSpan.Zero)
             position += elapsed;
         return position > end ? end : position;
+    }
+
+    // Known players, matched against the session's app id (an .exe name or a packaged app id).
+    private static readonly (string Fragment, string Name)[] KnownApplications =
+    [
+        ("spotify", "Spotify"), ("chrome", "Chrome"), ("msedge", "Edge"), ("firefox", "Firefox"),
+        ("308046B0AF4A39CB", "Firefox"), ("brave", "Brave"), ("opera", "Opera"), ("vivaldi", "Vivaldi"),
+        ("zunemusic", "Media Player"), ("vlc", "VLC"), ("foobar2000", "foobar2000"), ("aimp", "AIMP"),
+        ("musicbee", "MusicBee"), ("tidal", "TIDAL"), ("deezer", "Deezer"), ("applemusic", "Apple Music"),
+        ("amazonmusic", "Amazon Music"), ("youtube", "YouTube Music"), ("winamp", "Winamp")
+    ];
+
+    /// <summary>Turns a media session app id into a short name for the Chatbox.</summary>
+    internal static string? FriendlyApplicationName(string? appId)
+    {
+        if (string.IsNullOrWhiteSpace(appId)) return null;
+        foreach (var (fragment, knownName) in KnownApplications)
+        {
+            if (appId.Contains(fragment, StringComparison.OrdinalIgnoreCase)) return knownName;
+        }
+
+        // Unknown: the part after "!" of a packaged app id, or the executable name without ".exe".
+        var name = appId.Contains('!') ? appId[(appId.LastIndexOf('!') + 1)..] : Path.GetFileName(appId);
+        if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) name = name[..^4];
+        return string.IsNullOrWhiteSpace(name) ? null : name;
     }
 
     internal static string FormatTitle(string? artist, string? title) =>

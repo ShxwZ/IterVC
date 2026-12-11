@@ -71,6 +71,10 @@ public sealed class LocalizationService : ILocalizationService
         public const string OscTokenScrollDescription = "osc.token.scroll.description";
         public const string OscTokenSongDescription = "osc.token.song.description";
         public const string OscTokenArtistDescription = "osc.token.artist.description";
+        public const string OscTokenAlbumDescription = "osc.token.album.description";
+        public const string OscTokenAppDescription = "osc.token.app.description";
+        public const string OscTokenClockDescription = "osc.token.clock.description";
+        public const string OscTokenProgressDescription = "osc.token.progress.description";
         public const string OscLengthWarningTitle = "osc.length_warning.title";
         public const string OscLengthWarning = "osc.length_warning";
         public const string CardLanguageTitle  = "card.language.title";
@@ -220,6 +224,10 @@ public sealed class LocalizationService : ILocalizationService
         [Keys.OscTokenScrollDescription] = "Póngalo en una línea: si no cabe en el chatbox (unos 28 caracteres), se desplaza sola. Opcional: {scroll:20} para otro ancho.",
         [Keys.OscTokenSongDescription] = "Solo el título de la canción.",
         [Keys.OscTokenArtistDescription] = "Solo el artista (vacío si el reproductor no lo indica).",
+        [Keys.OscTokenAlbumDescription] = "Álbum (vacío si el reproductor no lo indica).",
+        [Keys.OscTokenAppDescription] = "App que suena: Spotify, Chrome, AIMP…",
+        [Keys.OscTokenClockDescription] = "{position}, {duration} y {remaining}: posición, duración y tiempo restante por separado.",
+        [Keys.OscTokenProgressDescription] = "Barra de progreso de 10 caracteres: ━━━━●─────",
         [Keys.OscLengthWarningTitle] = "LÍMITE DE VRCHAT",
         [Keys.OscLengthWarning] = "Si una línea supera el ancho disponible, VRChat puede insertar un salto de línea. IterVC no controla este ajuste. El Chatbox admite un máximo de 144 caracteres.",
         [Keys.CardLanguageTitle]    = "IDIOMA",
@@ -349,6 +357,10 @@ public sealed class LocalizationService : ILocalizationService
         [Keys.OscTokenScrollDescription] = "Put it on a line: when it does not fit the chatbox (about 28 characters), it scrolls by itself. Optional: {scroll:20} for another width.",
         [Keys.OscTokenSongDescription] = "Song title only.",
         [Keys.OscTokenArtistDescription] = "Artist only (empty when the player does not report one).",
+        [Keys.OscTokenAlbumDescription] = "Album (empty when the player does not report one).",
+        [Keys.OscTokenAppDescription] = "Playing app: Spotify, Chrome, AIMP…",
+        [Keys.OscTokenClockDescription] = "{position}, {duration} and {remaining}: position, length and time left on their own.",
+        [Keys.OscTokenProgressDescription] = "10-character progress bar: ━━━━●─────",
         [Keys.OscLengthWarningTitle] = "VRCHAT LIMIT",
         [Keys.OscLengthWarning] = "If a line exceeds the available width, VRChat may insert a line break. IterVC does not control this behavior. The Chatbox supports up to 144 characters.",
         [Keys.CardLanguageTitle]    = "LANGUAGE",

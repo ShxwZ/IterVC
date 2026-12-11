@@ -65,6 +65,10 @@ public sealed class TextsViewModel : ObservableObject
     private string _oscTokenScrollDescription = G(LK.OscTokenScrollDescription);
     private string _oscTokenSongDescription = G(LK.OscTokenSongDescription);
     private string _oscTokenArtistDescription = G(LK.OscTokenArtistDescription);
+    private string _oscTokenAlbumDescription = G(LK.OscTokenAlbumDescription);
+    private string _oscTokenAppDescription = G(LK.OscTokenAppDescription);
+    private string _oscTokenClockDescription = G(LK.OscTokenClockDescription);
+    private string _oscTokenProgressDescription = G(LK.OscTokenProgressDescription);
     private string _oscLengthWarningTitle = G(LK.OscLengthWarningTitle);
     private string _oscLengthWarning = G(LK.OscLengthWarning);
     private string _cardLanguageTitle = G(LK.CardLanguageTitle);
@@ -155,6 +159,10 @@ public sealed class TextsViewModel : ObservableObject
     public string OscTokenScrollDescription { get => _oscTokenScrollDescription; set => SetProperty(ref _oscTokenScrollDescription, value); }
     public string OscTokenSongDescription { get => _oscTokenSongDescription; set => SetProperty(ref _oscTokenSongDescription, value); }
     public string OscTokenArtistDescription { get => _oscTokenArtistDescription; set => SetProperty(ref _oscTokenArtistDescription, value); }
+    public string OscTokenAlbumDescription { get => _oscTokenAlbumDescription; set => SetProperty(ref _oscTokenAlbumDescription, value); }
+    public string OscTokenAppDescription { get => _oscTokenAppDescription; set => SetProperty(ref _oscTokenAppDescription, value); }
+    public string OscTokenClockDescription { get => _oscTokenClockDescription; set => SetProperty(ref _oscTokenClockDescription, value); }
+    public string OscTokenProgressDescription { get => _oscTokenProgressDescription; set => SetProperty(ref _oscTokenProgressDescription, value); }
     public string OscLengthWarningTitle { get => _oscLengthWarningTitle; set => SetProperty(ref _oscLengthWarningTitle, value); }
     public string OscLengthWarning { get => _oscLengthWarning; set => SetProperty(ref _oscLengthWarning, value); }
     public string CardLanguageTitle { get => _cardLanguageTitle; set => SetProperty(ref _cardLanguageTitle, value); }
@@ -273,6 +281,10 @@ public sealed class TextsViewModel : ObservableObject
         OscTokenScrollDescription = G(LK.OscTokenScrollDescription);
         OscTokenSongDescription = G(LK.OscTokenSongDescription);
         OscTokenArtistDescription = G(LK.OscTokenArtistDescription);
+        OscTokenAlbumDescription = G(LK.OscTokenAlbumDescription);
+        OscTokenAppDescription = G(LK.OscTokenAppDescription);
+        OscTokenClockDescription = G(LK.OscTokenClockDescription);
+        OscTokenProgressDescription = G(LK.OscTokenProgressDescription);
         OscLengthWarningTitle = G(LK.OscLengthWarningTitle);
         OscLengthWarning = G(LK.OscLengthWarning);
         CardLanguageTitle = G(LK.CardLanguageTitle);
@@ -390,6 +402,10 @@ public sealed class TextsViewModel : ObservableObject
         internal const string OscTokenScrollDescription = LocalizationService.Keys.OscTokenScrollDescription;
         internal const string OscTokenSongDescription = LocalizationService.Keys.OscTokenSongDescription;
         internal const string OscTokenArtistDescription = LocalizationService.Keys.OscTokenArtistDescription;
+        internal const string OscTokenAlbumDescription = LocalizationService.Keys.OscTokenAlbumDescription;
+        internal const string OscTokenAppDescription = LocalizationService.Keys.OscTokenAppDescription;
+        internal const string OscTokenClockDescription = LocalizationService.Keys.OscTokenClockDescription;
+        internal const string OscTokenProgressDescription = LocalizationService.Keys.OscTokenProgressDescription;
         internal const string OscLengthWarningTitle = LocalizationService.Keys.OscLengthWarningTitle;
         internal const string OscLengthWarning = LocalizationService.Keys.OscLengthWarning;
         internal const string CardLanguageTitle = LocalizationService.Keys.CardLanguageTitle; 

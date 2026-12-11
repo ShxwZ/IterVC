@@ -7,12 +7,22 @@ namespace IterVC.Desktop.Services;
 
 internal sealed partial class OscChatboxWorker : IOscChatboxWorker
 {
-    [GeneratedRegex(@"\{(title|song|artist|time|status)\}", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\{(title|song|artist|album|app|time|position|duration|remaining|progress|status)\}",
+        RegexOptions.CultureInvariant)]
     private static partial Regex MediaTokenPattern();
 
     private const string WavePattern = "▁▂▄▆█▆▄▂▁▂▄▆█▆▄";
     private const string StoppedTitle = "⏹️";
     private const string StoppedTime = "00:00 / 00:00";
+
+    /// <summary>The VRChat Chatbox shows at most 144 characters; longer messages lose their end.</summary>
+    internal const int ChatboxMaximumLength = 144;
+
+    // {progress}: a 10-cell bar of single UTF-16 characters, so it costs 10 of the 144.
+    internal const int ProgressCells = 10;
+    private const char ProgressDone = '━';
+    private const char ProgressLeft = '─';
+    private const char ProgressKnob = '●';
 
     // Seasonal easter egg: {flakes} is a bar of snowflakes that scrolls one step per update, twice as
     // wide as {wave} (30 characters, one line, no spaces) because a full-width bar is how it is used.
@@ -130,7 +140,7 @@ internal sealed partial class OscChatboxWorker : IOscChatboxWorker
                 ClearIfVisible();
             else
             {
-                _oscMedia.SendMessage(FormatMessage(media, options.Template));
+                _oscMedia.SendMessage(LimitToChatbox(FormatMessage(media, options.Template)));
                 _messageVisible = true;
             }
         }
@@ -162,12 +172,22 @@ internal sealed partial class OscChatboxWorker : IOscChatboxWorker
         // One pass over the template text, so a song or artist name that contains a token is never
         // expanded again.
         var timeText = hasMedia ? media!.TimeInfo : StoppedTime;
+        var position = hasMedia ? media!.Position : null;
+        var duration = hasMedia ? media!.Duration : null;
         string Fill(string text) => MediaTokenPattern().Replace(text, match => match.Groups[1].Value switch
         {
             "title" => title,
             "song" => songText,
             "artist" => artistText,
+            "album" => hasMedia ? media!.Album ?? string.Empty : string.Empty,
+            "app" => hasMedia ? media!.Application ?? string.Empty : string.Empty,
             "time" => timeText,
+            "position" => FormatClock(position ?? TimeSpan.Zero),
+            "duration" => FormatClock(duration ?? TimeSpan.Zero),
+            "remaining" => "-" + FormatClock(duration is { } total && position is { } current && total > current
+                ? total - current
+                : TimeSpan.Zero),
+            "progress" => ProgressBar(position, duration),
             _ => string.Empty // {status}: backwards compatibility for imported templates.
         });
 
@@ -193,6 +213,43 @@ internal sealed partial class OscChatboxWorker : IOscChatboxWorker
         var tick = _scrollTick++;
         return string.Join("\n", lines.Select(line =>
             line.Width is { } width ? ChatboxMarquee.Window(line.Text, width, tick) : line.Text));
+    }
+
+    /// <summary>Minutes and seconds, like {time}: "03:07", or "75:12" past an hour.</summary>
+    internal static string FormatClock(TimeSpan value)
+    {
+        if (value < TimeSpan.Zero) value = TimeSpan.Zero;
+        return $"{(int)value.TotalMinutes:D2}:{value.Seconds:D2}";
+    }
+
+    /// <summary>"━━━━●─────": the knob marks the position; an empty bar when the length is unknown.</summary>
+    internal static string ProgressBar(TimeSpan? position, TimeSpan? duration)
+    {
+        if (position is not { } current || duration is not { } total || total <= TimeSpan.Zero)
+            return new string(ProgressLeft, ProgressCells);
+
+        var fraction = Math.Clamp(current.TotalMilliseconds / total.TotalMilliseconds, 0, 1);
+        var knob = (int)Math.Round(fraction * (ProgressCells - 1));
+        return new string(ProgressDone, knob) + ProgressKnob + new string(ProgressLeft, ProgressCells - knob - 1);
+    }
+
+    /// <summary>
+    /// Keeps the message within the Chatbox limit, cutting between characters so an emoji or an
+    /// accented letter is never split.
+    /// </summary>
+    internal static string LimitToChatbox(string message)
+    {
+        if (message.Length <= ChatboxMaximumLength) return message;
+        var enumerator = System.Globalization.StringInfo.GetTextElementEnumerator(message);
+        var length = 0;
+        while (enumerator.MoveNext())
+        {
+            var next = enumerator.GetTextElement().Length;
+            if (length + next > ChatboxMaximumLength) break;
+            length += next;
+        }
+
+        return message[..length];
     }
 
     private void ClearIfVisible()
